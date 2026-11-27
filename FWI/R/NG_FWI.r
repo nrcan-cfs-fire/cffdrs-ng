@@ -648,8 +648,8 @@ grass_fire_weather_index <- Vectorize(function(gsi, load) {
     # (e.g. southern hemisphere)
     warning("_stnHFWI() function received more than one year")
   }
-  if (!is_sequential_hours(w)) {
-    stop("Expected hourly weather input to be sequential")
+  if (!is_sequential_hours(w, print_gaps = FALSE)) {
+    stop("Expected sequential hourly weather this station year")
   }
   if (length(na.omit(unique(w$id))) != 1) {
     stop("_stnHFWI() function only accepts a single station ID")

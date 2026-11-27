@@ -27,34 +27,58 @@ def version():
 ##
 # Determine if dataframe rows are sequential in days
 #
-# @param    df    Dataframe to check (requires timestamp column)
-# @return         Whether each row is 1 day from the next row
-def is_sequential_days(df):
-    cols = [x.lower() for x in df.columns]
-    if "timestamp" in cols:
-        ts = df.iloc[:, cols.index("timestamp")]
-    else:
-        raise RuntimeError("'timestamp' column required for "
+# @param    df            Dataframe to check (requires timestamp column)
+# @param    print_gaps    Whether to print gaps of not one day (default True)
+# @return                 Whether every row is one day from the next row
+def is_sequential_days(df, print_gaps = True):
+    df_t = df.copy()
+    df_t.columns = map(str.lower, df_t.columns)
+    if "timestamp" not in df_t.columns:
+        raise RuntimeError("'timestamp' column is required for "
                            "is_sequential_days()")
-    return (ts.shape[0] == 1) or (
-        (ts - ts.shift(1) == timedelta(days = 1)).iloc[1:].all()
+    df_t = df_t[["timestamp"]]
+    df_t["gap_days"] = (
+        (df_t["timestamp"] - df_t["timestamp"].shift(1))
+        .apply(lambda td: td.total_seconds() / 86400)
+        .shift(-1, fill_value = 1)
     )
+    # Find where the time delta between rows is 1+ seconds off a day.
+    if (abs(df_t["gap_days"] - 1) >= 1/86400).any():
+        if print_gaps:
+            print(df_t.loc[abs(df_t["gap_days"] - 1) >= 1/86400, :]
+                      .to_string(index = False))
+            print("*Gaps should be 1 day")
+        return(False)
+    else:
+        return(True)
 
 ##
 # Determine if dataframe rows are sequential in hours
 #
-# @param    df    Dataframe to check (requires timestamp column)
-# @return         Whether each row is 1 hour from the next row
-def is_sequential_hours(df):
-    cols = [x.lower() for x in df.columns]
-    if "timestamp" in cols:
-        ts = df.iloc[:, cols.index("timestamp")]
-    else:
-        raise RuntimeError("'timestamp' column required for "
+# @param    df            Dataframe to check (requires timestamp column)
+# @param    print_gaps    Whether to print gaps of not one hour (default True)
+# @return                 Whether every row is one hour from the next row
+def is_sequential_hours(df, print_gaps = True):
+    df_t = df.copy()
+    df_t.columns = map(str.lower, df_t.columns)
+    if "timestamp" not in df_t.columns:
+        raise RuntimeError("'timestamp' column is required for "
                            "is_sequential_hours()")
-    return (ts.shape[0] == 1) or (
-        (ts - ts.shift(1) == timedelta(hours = 1)).iloc[1:].all()
+    df_t = df_t[["timestamp"]]
+    df_t["gap_hrs"] = (
+        (df_t["timestamp"] - df_t["timestamp"].shift(1))
+        .apply(lambda td: td.total_seconds() / 3600)
+        .shift(-1, fill_value = 1)
     )
+    # Find where the time delta between rows is 1+ seconds off an hour.
+    if (abs(df_t["gap_hrs"] - 1) >= 1/3600).any():
+        if print_gaps:
+            print(df_t.loc[abs(df_t["gap_hrs"] - 1) >= 1/3600, :]
+                      .to_string(index = False))
+            print("*Gaps should be 1 hour")
+        return(False)
+    else:
+        return(True)
 
 ##
 # Calculate start and end times of the drying day based on location and date.
@@ -102,18 +126,18 @@ def sun_times(df, get_solrad = False):
         - 6.758e-3*cos(2*t) + 9.07e-4*sin(2*t)
         - 2.697e-3*cos(3*t) + 1.48e-3*sin(3*t)
     ))
-    # z_max is the solar zenith angle at the start and end of the drying day,
+    # za_rad is the solar zenith angle at the start and end of the drying day,
     # in radians (90.833° for standard sunrise and sunset).
-    z_max = 90.833 * pi / 180
+    za_rad = 90.833 * pi / 180
     df_dt = pd.merge(df_loc_dt, df_dt, on = ["date"])
-    # cos_ha_z is the cosine of the solar hour angle at z_max.
+    # cos_ha_z is the cosine of the solar hour angle at za_rad.
     df_dt["cos_ha_z"] = df_dt.apply(lambda x: (
-        cos(z_max)/(cos(pi*x["lat"]/180)*cos(x["decl"]))
+        cos(za_rad)/(cos(pi*x["lat"]/180)*cos(x["decl"]))
         - tan(pi*x["lat"]/180)*tan(x["decl"])
     ), axis = 1)
     # Keep cos_ha_z between -1 and 1.
     df_dt["cos_ha_z"] = df_dt["cos_ha_z"].clip(-1, 1)
-    # ha_z is the solar hour angle at z_max, in DD.
+    # ha_z is the solar hour angle at za_rad, in DD.
     df_dt["ha_z"] = df_dt["cos_ha_z"].apply(lambda cha: 180 * acos(cha) / pi)
     df_dt["sunrise"] = df_dt.apply(
         lambda x: (720-4*(x["long"]+x["ha_z"])-x["eot"])/60 + x["timezone"],

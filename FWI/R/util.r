@@ -24,36 +24,60 @@ version <- function() {
 
 #' Determine if datatable rows are sequential in days
 #'
-#' @param    dt    Datatable to check (requires timestamp column)
-#' @return         Whether each row is 1 day from the next row
-is_sequential_days <- function(dt) {
-    cols <- tolower(colnames(dt))
-    if ("timestamp" %in% cols) {
-        ts <- dt[[which(cols == "timestamp")[1]]]
+#' @param    dt            Datatable to check (requires timestamp column)
+#' @param    print_gaps    Whether to print gaps of not one day (default True)
+#' @return                 Whether every row is one day from the next row
+is_sequential_days <- function(dt, print_gaps = TRUE) {
+    dt_t <- copy(dt)
+    colnames(dt_t) <- tolower(colnames(dt_t))
+    if (!"timestamp" %in% colnames(dt_t)) {
+        stop("'timestamp' column is required for is_sequential_days()")
+    }
+    dt_t <- dt_t[, "timestamp"]
+    dt_t[, gap_days := shift(
+        as.numeric(difftime(timestamp, shift(timestamp), units = "days")),
+        -1,
+        fill = 1
+    )]
+    if (any(abs(dt_t[, gap_days] - 1) >= 1/86400)) {
+        if (print_gaps) {
+            print(dt_t[abs(dt_t[, gap_days] - 1) >= 1/86400, ])
+            print("*Gaps should be 1 day")
+        }
+        return(FALSE)
     }
     else {
-        stop("'timestamp' column required for is_sequential_days()")
+        return(TRUE)
     }
-    return((length(ts) == 1) || (
-        all((ts - shift(ts) == as.difftime(1, units = "days"))[2:length(ts)])
-    ))
 }
 
 #' Determine if datatable rows are sequential in hours
 #'
-#' @param    dt    Datatable to check (requires timestamp column)
-#' @return         Whether each rpw is 1 hour from the next row
-is_sequential_hours <- function(dt) {
-    cols <- tolower(colnames(dt))
-    if ("timestamp" %in% cols) {
-        ts <- dt[[which(cols == "timestamp")[1]]]
+#' @param    dt            Datatable to check (requires timestamp column)
+#' @param    print_gaps    Whether to print gaps of not one hour (default True)
+#' @return                 Whether every row is one hour from the next row
+is_sequential_hours <- function(dt, print_gaps = TRUE) {
+    dt_t <- copy(dt)
+    colnames(dt_t) <- tolower(colnames(dt_t))
+    if (!"timestamp" %in% colnames(dt_t)) {
+        stop("'timestamp' column is required for is_sequential_hours()")
+    }
+    dt_t <- dt_t[, "timestamp"]
+    dt_t[, gap_hrs := shift(
+        as.numeric(difftime(timestamp, shift(timestamp), units = "hours")),
+        -1,
+        fill = 1
+    )]
+    if (any(abs(dt_t[, gap_hrs] - 1) >= 1/3600)) {
+        if (print_gaps) {
+            print(dt_t[abs(dt_t[, gap_hrs] - 1) >= 1/3600, ])
+            print("*Gaps should be 1 hour")
+        }
+        return(FALSE)
     }
     else {
-        stop("'timestamp' column required for is_sequential_hours()")
+        return(TRUE)
     }
-    return((length(ts) == 1) || (
-        all((ts - shift(ts) == as.difftime(1, units = "hours"))[2:length(ts)])
-    ))
 }
 
 #' Calculate start and end times of the drying day based on location and date.
@@ -100,16 +124,16 @@ sun_times <- function(dt, get_solrad = FALSE) {
     dt_dt[, decl := (6.918e-3 - 0.399912*cos(t_yr) + 7.0257e-2*sin(t_yr)
                      - 6.758e-3*cos(2*t_yr) + 9.07e-4*sin(2*t_yr)
                      - 2.697e-3*cos(3*t_yr) + 1.48e-3*sin(3*t_yr))]
-    # z_max is the solar zenith angle at the start and end of the drying day,
+    # za_rad is the solar zenith angle at the start and end of the drying day,
     # in radians (90.833° for standard sunrise and sunset).
-    z_max <- 90.833 * pi / 180
+    za_rad <- 90.833 * pi / 180
     dt_dt <- merge(dt_loc_dt, dt_dt, by = c("date"))
-    # cos_ha_z is the cosine of the solar hour angle at z_max.
-    dt_dt[, cos_ha_z := (cos(z_max)/(cos(pi*lat/180)*cos(decl))
+    # cos_ha_z is the cosine of the solar hour angle at za_rad.
+    dt_dt[, cos_ha_z := (cos(za_rad)/(cos(pi*lat/180)*cos(decl))
                          - tan(pi*lat/180)*tan(decl))]
     # Keep cos_ha_z between -1 and 1.
     dt_dt[, cos_ha_z := pmax(-1, pmin(1, cos_ha_z))]
-    # ha_z is the solar hour angle at z_max, in DD.
+    # ha_z is the solar hour angle at za_rad, in DD.
     dt_dt[, ha_z := 180 * acos(cos_ha_z) / pi]
     dt_dt[, sunrise := (720-4*(long+ha_z)-eot)/60 + timezone]
     dt_dt[, sunset := (720-4*(long-ha_z)-eot)/60 + timezone]
@@ -134,7 +158,7 @@ sun_times <- function(dt, get_solrad = FALSE) {
         cols_sun <- c("sunrise", "sunset")
     }
     ### Prepare for output ###
-    df_result <- dt_all  # cbind(dt, dt_all[, ..cols_sun])
+    df_result <- cbind(dt, dt_all[, ..cols_sun])
     df_result[, sunlight_hours := sunset - sunrise]
     return(df_result)
 }

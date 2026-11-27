@@ -99,8 +99,11 @@ struct wx_minmax
     double rh_max;
     double ws_min;
     double ws_max;
-    double rain;
-    // Drying day start and end times (calculated).
+    double prec;
+    // Inverted and swapped rh (opposite behaviour from temp and ws).
+    double rh_opp_min;
+    double rh_opp_max;
+    // Times required to define the transition between sine and exp curves.
     double sunrise;
     double sunset;
 };

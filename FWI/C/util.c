@@ -271,12 +271,15 @@ int read_row_minmax(FILE *inp, struct wx_minmax *r)
                      &r->year, a, &r->mon, a, &r->day, a,
                      &r->temp_min, a, &r->temp_max, a,
                      &r->rh_min, a, &r->rh_max, a,
-                     &r->ws_min, a, &r->ws_max, a, &r->rain);
+                     &r->ws_min, a, &r->ws_max, a, &r->prec);
     if (err > 0) {
-        check_weather(r->temp_min, r->rh_min, r->ws_min, r->rain);
-        check_weather(r->temp_max, r->rh_max, r->ws_max, r->rain);
+        check_weather(r->temp_min, r->rh_min, r->ws_min, r->prec);
+        check_weather(r->temp_max, r->rh_max, r->ws_max, r->prec);
     }
-    // Make the timestamp.
+    // Invert and swap rh (opposite behaviour from temp and ws).
+    r->rh_opp_min = 1.0 - r->rh_max/100.0;
+    r->rh_opp_max = 1.0 - r->rh_min/100.0;
+    // Make the tm date.
     struct tm date = {
         .tm_year = r->year - 1900,  // Years since 1900.
         .tm_mon = r->mon - 1,  // 0-indexed month (i.e. Jan = 0).
@@ -377,15 +380,15 @@ void sun_times(double lat, double lon, double timezone, struct tm timestamp,
     double decl = (6.918e-3 - 0.399912*cos(t_yr) + 7.0257e-2*sin(t_yr)
                    - 6.758e-3*cos(2.0*t_yr) + 9.07e-4*sin(2.0*t_yr)
                    - 2.697e-3*cos(3.0*t_yr) + 1.48e-3*sin(3.0*t_yr));
-    // z_max is the solar zenith angle at the start and end of the drying day,
+    // za_rad is the solar zenith angle at the start and end of the drying day,
     // in radians (90.833° for standard sunrise and sunset).
-    double z_max = 90.833 * M_PI / 180.0;
-    // cos_ha_z is the cosine of the solar hour angle at z_max.
-    double cos_ha_z = (cos(z_max)/(cos(M_PI*lat/180.0)*cos(decl))
+    double za_rad = 90.833 * M_PI / 180.0;
+    // cos_ha_z is the cosine of the solar hour angle at za_rad.
+    double cos_ha_z = (cos(za_rad)/(cos(M_PI*lat/180.0)*cos(decl))
                        - tan(M_PI*lat/180.0)*tan(decl));
     // Keep cos_ha_z between -1 and 1.
     cos_ha_z = _max(-1.0, _min(1.0, cos_ha_z));
-    // ha_z is the solar hour angle at z_max, in DD.
+    // ha_z is the solar hour angle at za_rad, in DD.
     double ha_z = 180.0 * acos(cos_ha_z) / M_PI;
     suntime[0] = (720.0-4.0*(lon+ha_z)-eot)/60.0 + timezone;
     suntime[1] = (720.0-4.0*(lon-ha_z)-eot)/60.0 + timezone;
@@ -415,7 +418,7 @@ double grassland_curing(int yr, int mon, int day, int start_mon, int start_day)
     if (delta_t < 0) {
         greenup.tm_year = yr - 1 - 1900;
         mktime(&greenup);
-        if (isleap(yr - 1)) {
+        if (is_leap(yr - 1)) {
             delta_t = date.tm_yday - greenup.tm_yday + 366;
         }
         else {

@@ -598,8 +598,8 @@ def _stnHFWI(
 ):
     if not CONTINUOUS_MULTIYEAR and len(w["yr"].unique()) != 1:
         logger.warning("WARNING: _stnHFWI() function received more than one year")
-    if not util.is_sequential_hours(w):
-        raise RuntimeError("Expected hourly weather input to be sequential")
+    if not util.is_sequential_hours(w, print_gaps = False):
+        raise RuntimeError("Expected sequential hourly weather this station year")
     if len(w["id"].unique()) != 1:
         raise RuntimeError("_stnHFWI() function only accepts a single station ID")
     if len(w["lat"].unique()) != 1:

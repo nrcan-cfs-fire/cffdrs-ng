@@ -3,9 +3,13 @@
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Changes under "to be released" are intended for the next update. Programming languages affected are specified when applicable and omitted when changes affect the GitHub repository or all three languages at once (*C*, *Python*, and *R*).
 
 ## To be released
+
+### Added
+- Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python*, *R*)
+
 ### Changed
-- Reformatted **util**
-- Renamed functions (old names added as aliases for backwards compatibility)
+- Reformatted **util** and **make_hourly**
+- Renamed functions (old names added as aliases for backwards compatibility (*Python* and *R*))
 
 | Old Name                          | New Name             | Programming Language   |
 | --------------------------------- | -------------------- | ---------------------- |
@@ -25,6 +29,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 - Minor difference in default solar radiation calculation in *C* version (*C*)
+- `minmax_to_hourly()` not using previous sunset after midnight hours (*Python*, *R*)
+- Reconciled outputs of **make_hourly** in *C* to *Python* and *R* versions (*C*)
 - Swapped units for FFMC [ ] and mcffmc [%] in default print statements (*C*, *Python*)
 
 ## 2026-08-13
