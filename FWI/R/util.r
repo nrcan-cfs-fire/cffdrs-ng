@@ -84,10 +84,11 @@ is_sequential_hours <- function(dt, print_gaps = TRUE) {
 #' Can also calculate hourly solar radiation using vapour pressure deficit
 #'
 #' @param    dt            Datatable of weather data to add columns to
+#' @param    za            Zenith angle defining sunrise/sunset (°)
 #' @param    get_solrad    Whether to calculate solar radiation (default FALSE)
 #' @return                 Original datatable with new columns:
 #'                             sunrise, sunset, sunlight_hours, [solrad]
-sun_times <- function(dt, get_solrad = FALSE) {
+sun_times <- function(dt, za = 90.833, get_solrad = FALSE) {
     dt2 <- copy(dt)
     cols <- tolower(colnames(dt2))
     colnames(dt2) <- cols
@@ -126,7 +127,7 @@ sun_times <- function(dt, get_solrad = FALSE) {
                      - 2.697e-3*cos(3*t_yr) + 1.48e-3*sin(3*t_yr))]
     # za_rad is the solar zenith angle at the start and end of the drying day,
     # in radians (90.833° for standard sunrise and sunset).
-    za_rad <- 90.833 * pi / 180
+    za_rad <- za * pi / 180
     dt_dt <- merge(dt_loc_dt, dt_dt, by = c("date"))
     # cos_ha_z is the cosine of the solar hour angle at za_rad.
     dt_dt[, cos_ha_z := (cos(za_rad)/(cos(pi*lat/180)*cos(decl))
@@ -175,7 +176,13 @@ get_sunlight <- sun_times
 #' @param    start_mon    Start month of grassland fuel green-up (Default 3)
 #' @param    start_day    Start day of grassland fuel green-up (Default 12)
 #' @return                Grassland curing percentage [%]
-grassland_curing <- function(yr, mon, day, start_mon = 3, start_day = 12) {
+grassland_curing <- Vectorize(function(
+    yr,
+    mon,
+    day,
+    start_mon = 3,
+    start_day = 12
+) {
     # Default grassland curing values for every 10 days in a growing season.
     # Start and end with identical "winter" cured value.
     PERCENT_CURED <- c(96.0, 95.0, 93.0, 92.0, 90.5, 88.4, 84.4, 78.1, 68.7,
@@ -199,7 +206,7 @@ grassland_curing <- function(yr, mon, day, start_mon = 3, start_day = 12) {
     } else {
         return(PERCENT_CURED[length(PERCENT_CURED)])
     }
-}
+})
 
 # Aliases for grassland_curing().
 seasonal_curing <- grassland_curing

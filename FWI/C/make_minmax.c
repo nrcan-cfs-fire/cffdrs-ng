@@ -68,14 +68,15 @@ int main(int argc, char *argv[])
     if (argc < 3) {
         printf("\n########\nhelp/usage:\n"
                "%s input output [silent]\n\n", argv[0]);
-        printf("argument descriptions:\n"
-               "input     Input csv data file\n"
-               "output    Output csv file name and location\n"
-               "silent    Suppresses informative print statements"
-                             "(default false)\n"
-               "########\n\n");
+        puts("argument descriptions:\n"
+             "input     Input csv data file\n"
+             "output    Output csv file name and location\n"
+             "silent    Suppresses informative print statements"
+                           "(default false)\n"
+             "########\n\n");
         exit(1);
     }
+    /*** Load optional argument if provided, or set to default ***/
     bool silent;
     if (argc > 3) {
         if (strcmp(argv[3], "true") == 0) {

@@ -18,7 +18,7 @@ source("util.r")
 
 #' Calculate a smoothed vector weighted by binomial coefficients
 #'
-#' @param    ser    Vector of values
+#' @param    vec    Vector of values
 #' @return          Vector of smoothed values
 smooth_binomial_5pt <- function(vec) {
     # Calculate interior (cells with 2 neighbours either side) with binomial
@@ -71,7 +71,7 @@ pseudo_date <- function(yr, mon, day, hr, reset_hr = 5) {
 
 #' Calculate Daily Summaries from hourly FWI indices
 #'
-#' @param    df_hfwi         Hourly FWI dataframe (output of hFWI())
+#' @param    df_hfwi         Hourly FWI dataframe (output of hfwi())
 #' @param    reset_hr        Hour defining new day to summarize (default 5)
 #' @param    bw_threshold    isi_smooth threshold for active burning
 #'                               (default 5)
@@ -92,11 +92,11 @@ generate_daily_summaries <- function(
     }
     was_dt <- is.data.table(df_hfwi)
     if (was_dt) {
-        df <- copy(df_hfwi)
+        dt <- copy(df_hfwi)
     }
     else if (is.data.frame(df_hfwi)) {
-        df <- copy(df_hfwi)
-        setDT(df)
+        dt <- copy(df_hfwi)
+        setDT(dt)
     }
     else {
         stop("Input hourly FWI needs to be a data.frame or data.table!")
@@ -106,16 +106,16 @@ generate_daily_summaries <- function(
                   "dmc", "dc", "isi", "bui", "fwi", "dsr", "mcgfmc_matted",
                   "mcgfmc_standing", "gfmc", "gsi", "gfwi", "percent_cured")
     for (col in req_cols) {
-        if (!col %in% names(df)) {
+        if (!col %in% names(dt)) {
             stop(paste("Missing required input column:", col))
         }
     }
-    if ("id" %in% names(df)) {
+    if ("id" %in% names(dt)) {
         had_id <- TRUE
     }
     else {
-        if (uniqueN(df, by = c("yr", "lat", "long")) == 1) {
-            df[, id := "stn"]
+        if (uniqueN(dt, by = c("yr", "lat", "long")) == 1) {
+            dt[, id := "stn"]
             had_id <- FALSE
         }
         else {
@@ -124,12 +124,12 @@ generate_daily_summaries <- function(
         }
     }
     ### Split by station ID and pseudo date ###
-    daily <- NULL
-    for (stnid in unique(df[, id])) {
+    dt_daily_list <- list()
+    for (stnid in unique(dt[, id])) {
         if (!silent) {
             writeLines(paste("Summarizing", stnid, "to daily"))
         }
-        df_id <- df[id == stnid]
+        df_id <- dt[id == stnid]
         df_id[, date_pseudo := Vectorize(pseudo_date)(yr, mon, day, hr,
                                                       reset_hr)]
         # Use first year available for transition between matted and standing
@@ -145,8 +145,9 @@ generate_daily_summaries <- function(
             if (nrow(df_date) <= 12) next
             ### Find daily peak active burning hour ###
             df_date <- df_date[, ws_smooth := smooth_binomial_5pt(ws)]
-            df_date <- df_date[, isi_smooth := initial_spread_index(ws_smooth,
-                                                                    ffmc)]
+            df_date <- df_date[,
+                isi_smooth := initial_spread_index(ws_smooth, ffmc)
+            ]
             max_ffmc <- df_date[, max(ffmc)]
             if (max_ffmc < 85.0) {
                 peak_time <- 13  # 12 hours into pseudo date.
@@ -221,35 +222,37 @@ generate_daily_summaries <- function(
                 isi_smooth = df_date[peak_time, isi_smooth],
                 gsi_smooth = df_date[
                     peak_time,
-                    grass_spread_index(
-                        ws_smooth,
+                    grassland_spread_index(
                         mcgfmc,
+                        ws_smooth,
                         percent_cured,
                         standing
                     )
                 ]
             )
-            daily <- rbind(daily, day_report)
+            dt_daily_list <- append(dt_daily_list, list(day_report))
         }
     }
+    dt_daily <- rbindlist(dt_daily_list)
     ### Prepare for output ###
-    if (!had_id) daily <- daily[, -"id"]
+    if (!had_id) dt_daily <- dt_daily[, -"id"]
     if (!(is.na(round_out) || round_out == "NA")) {
         outcols <- c("ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr", "gfmc",
                      "gsi", "gfwi", "ws_smooth", "isi_smooth", "gsi_smooth")
         set(
-            daily,
+            dt_daily,
             j = outcols,
-            value = round(daily[, ..outcols], as.integer(round_out))
+            value = round(dt_daily[, ..outcols], as.integer(round_out))
         )
     }
-    if (!was_dt) setDF(daily)
+    if (!was_dt) setDF(dt_daily)
     if (!silent) writeLines("########\n")
-    return(daily)
+    return(dt_daily)
 }
 
 
 ### Command line file execution (Rscript) #####################################
+
 # Required arguments: input csv, output csv.
 # Optional arguments: reset_hr, silent, round_out.
 if ("--args" %in% commandArgs() && sys.nframe() == 0) {

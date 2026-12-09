@@ -23,30 +23,28 @@ logger.setLevel(logging.WARNING)
 
 ##
 # Calculate a smoothed vector weighted by binomial coefficients
-# @param    ser    Vector of values
-# @return          Vector of smoothed values
-def smooth_binomial_5pt(ser):
+#
+# @param    s    Vector of values
+# @return        Vector of smoothed values
+def smooth_binomial_5pt(s):
     # Use pd.Series methods, so convert to a pd.Series first.
-    if not isinstance(ser, pd.Series):
-        ser = pd.Series(ser)
+    if not isinstance(s, pd.Series):
+        s = pd.Series(s)
     # Calculate interior (cells with 2 neighbours either side) with binomial
     # coefficient weighting: [1, 4, 6, 4, 1].
-    smoothed = (ser.shift(-2)
-                +4*ser.shift(-1)
-                +6*ser
-                +4*ser.shift(1)
-                +ser.shift(2)) / 16
+    smoothed = (s.shift(-2)+4*s.shift(-1)+6*s+4*s.shift(1)+s.shift(2)) / 16
     # Calculate inner edges (only 1 neighbour either side) weighted: [1, 2, 1].
-    if ser.shape[0] >= 3:
-        smoothed.iloc[1] = (ser.iloc[0]+2*ser.iloc[1]+ser.iloc[2]) / 4
-        if ser.shape[0] > 3:
-            smoothed.iloc[-2] = (ser.iloc[-3]+2*ser.iloc[-2]+ser.iloc[-1]) / 4
+    if s.shape[0] >= 3:
+        smoothed.iloc[1] = (s.iloc[0]+2*s.iloc[1]+s.iloc[2]) / 4
+        if s.shape[0] > 3:
+            smoothed.iloc[-2] = (s.iloc[-3]+2*s.iloc[-2]+s.iloc[-1]) / 4
     # Copy values into any remaining NaN, including outer edges.
-    smoothed.loc[smoothed.isna()] = ser.loc[smoothed.isna()]
+    smoothed.loc[smoothed.isna()] = s.loc[smoothed.isna()]
     return smoothed.tolist()
 
 ##
 # Calculate a pseudo date that changes at another hour past midnight
+#
 # @param    yr          Year
 # @param    mon         Month number
 # @param    day         Day of month
@@ -70,7 +68,8 @@ def pseudo_date(yr, mon, day, hr, reset_hr = 5):
 
 ##
 # Calculate Daily Summaries from hourly FWI indices
-# @param    df_hfwi         Hourly FWI dataframe (output of hFWI())
+#
+# @param    df_hfwi         Hourly FWI dataframe (output of hfwi())
 # @param    reset_hr        Hour defining new day to summarize (default 5)
 # @param    bw_threshold    isi_smooth threshold for active burning (default 5)
 # @param    silent          Suppress print statements (default False)
@@ -82,11 +81,10 @@ def generate_daily_summaries(
     reset_hr = 5,
     bw_threshold = 5,
     silent = False,
-    round_out = 4
+    round_out: int | None = 4
 ):
     if not silent:
-        print("\n########\nFWI2025: Daily Summaries ("
-              + util.version() + ")\n")
+        print(f"\n########\nFWI2025: Daily Summaries ({util.version()})\n")
     df = df_hfwi.copy()
     ### Check for required and optional columns ###
     req_cols = ["yr", "mon", "day", "hr", "ws", "sunrise", "sunset", "ffmc",
@@ -114,6 +112,7 @@ def generate_daily_summaries(
                "gfmc", "gsi", "gfwi", "ws_smooth", "isi_smooth", "gsi_smooth"]
     daily = {k: [] for k in outcols}
     for stnid, df_id in df.groupby("id", sort = False):
+        df_id = df_id.reset_index(drop = True)
         if not silent:
             print("Summarizing " + str(stnid) + " to daily")
         df_id["date_pseudo"] = df_id.apply(lambda row: pseudo_date(
@@ -122,7 +121,7 @@ def generate_daily_summaries(
         # Use first year available for transition between matted and standing
         # grassland (considering southern hemisphere fire season timing).
         DATE_GRASS_STANDING = datetime.date(
-            df_id.reset_index().at[0, "yr"],
+            df_id.at[0, "yr"],
             NG_FWI.MON_STANDING,
             NG_FWI.DAY_STANDING
         )
@@ -204,9 +203,9 @@ def generate_daily_summaries(
             else:
                 standing = True
                 mcgfmc = df_date.at[peak_time, "mcgfmc_standing"]
-            daily["gsi_smooth"].append(NG_FWI.grass_spread_index(
-                df_date.at[peak_time, "ws_smooth"],
+            daily["gsi_smooth"].append(NG_FWI.grassland_spread_index(
                 mcgfmc,
+                df_date.at[peak_time, "ws_smooth"],
                 df_date.at[peak_time, "percent_cured"],
                 standing
             ))
@@ -214,7 +213,7 @@ def generate_daily_summaries(
     if not had_id:
         daily.pop("id")
     daily = pd.DataFrame(daily)
-    if not (round_out == None or round_out == "None"):
+    if not (round_out is None or round_out == "None"):
         rcols = ["ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr", "gfmc",
                  "gsi", "gfwi", "ws_smooth", "isi_smooth", "gsi_smooth"]
         daily[rcols] = daily[rcols].map(round, ndigits = int(round_out))
@@ -227,8 +226,8 @@ def generate_daily_summaries(
 
 # Run with option -h or --help to see usage.
 if __name__ == "__main__":
-    ### Add arguments ###
     parser = argparse.ArgumentParser(prog = "daily_summaries")
+    ### Add arguments ###
     parser.add_argument("input", help = "Input csv data file")
     parser.add_argument("output",
                         help = "Output csv file name and/or location")

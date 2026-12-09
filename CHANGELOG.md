@@ -6,17 +6,31 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 - Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python*, *R*)
+- Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*)
+- `DEBUG` parameter to output extra moisture code calculation columns (*Python* and *R*)
 
 ### Changed
+- Function parameter name changes in `hFWI()` (*Python* and *R*)
+
+| Old Name          | New Name              |
+| ----------------- | --------------------- |
+| `prec_cumulative` | `prec_cumulative_old` |
+| `canopy_drying`   | `canopy_drying_old`   |
+
+- Reformatted **NG_FWI** (*Python* and *R*)
 - Reformatted **util** and **make_hourly**
 - Renamed functions (old names added as aliases for backwards compatibility (*Python* and *R*))
 
-| Old Name                          | New Name             | Programming Language   |
-| --------------------------------- | -------------------- | ---------------------- |
-| `seasonal_curing()`               | `grassland_curing()` | *C*, *Python*, and *R* |
-| `get_sunlight()`                  | `sun_times()`        | *Python*, and *R*      |
-| `sunrise_sunset()`                | `sun_times()`        | *C*                    |
-| `single_hour_solrad_estimation()` | `solar_radiation()`  | *C*                    |
+| Old Name                          | New Name                         | Programming Language   |
+| --------------------------------- | -------------------------------- | ---------------------- |
+| `hFWI()`                          | `hfwi()`                         | *Python* and *R*       |
+| `hourly_grass_fuel_moisture()`    | `grassland_fuel_moisture_code()` | *Python* and *R*       |
+| `curing_factor()`                 | `grassland_curing_factor()`      | *Python* and *R*       |
+| `seasonal_curing()`               | `grassland_curing()`             | *C*, *Python*, and *R* |
+| `get_sunlight()`                  | `sun_times()`                    | *Python* and *R*       |
+| `sunrise_sunset()`                | `sun_times()`                    | *C*                    |
+| `single_hour_solrad_estimation()` | `solar_radiation()`              | *C*                    |
+| and many other internal functions |                                  |                        |
 
 - Renamed structures (*C*)
 
@@ -65,7 +79,7 @@ All notable changes to this project will be documented in this file. The format 
 - Moved `find_q()` and `find_rh()` functions from **util** to **make_minmax**
 - Updated and vectorized operations in `smooth_binomial_5pt()` function (*Python*, *R*)
 
-## Removed
+### Removed
 - `check_header_daily_summaries()` function to use `check_header_match()` function instead
 
 ### Fixed

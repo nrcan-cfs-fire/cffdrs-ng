@@ -25,7 +25,7 @@ C_WS <- list(c_alpha = 1.0, c_beta = 1.5, c_gamma = -1.3)
 #' Predict hourly values for a single weather variable
 #' This is an internal function, directly use `minmax_to_hourly()` instead!!
 #'
-#' @param    dt_minmax    Prepared daily minmax weather dataframe
+#' @param    df_minmax    Prepared daily minmax weather dataframe
 #'                            id, lat, long, timezone, timestamp, date,
 #'                            sunrise, sunset, noon, temp_min, temp_max,
 #'                            rh_min, rh_max, ws_min, ws_max, prec, rh_opp_min,
@@ -40,7 +40,7 @@ C_WS <- list(c_alpha = 1.0, c_beta = 1.5, c_gamma = -1.3)
 #' @param    intervals    Number of values to predict per hour (default 1)
 #' @return                Hourly values weather stream
 minmax_to_hourly_predict <- function(
-    dt_minmax,
+    df_minmax,
     alpha,
     beta,
     gamma,
@@ -53,7 +53,7 @@ minmax_to_hourly_predict <- function(
     if (verbose) {
         writeLines(paste0("Predicting ", var, " changing at sunset"))
     }
-    dt <- copy(dt_minmax)
+    dt <- copy(df_minmax)
     # Use variables to store column names of variable being predicted.
     col_min <- paste0(var, "_min")
     col_max <- paste0(var, "_max")
@@ -127,7 +127,7 @@ minmax_to_hourly_predict <- function(
 #' Predict hourly weather for the standard FWI variables: temp, rh, ws, prec
 #' This is an internal function, directly use `minmax_to_hourly()` instead!!
 #'
-#' @param    dt_minmax    Prepared daily minmax weather dataframe
+#' @param    df_minmax    Prepared daily minmax weather dataframe
 #'                            id, lat, long, timezone, timestamp, date,
 #'                            sunrise, sunset, noon, temp_min, temp_max,
 #'                            rh_min, rh_max, ws_min, ws_max, prec, rh_opp_min,
@@ -140,7 +140,7 @@ minmax_to_hourly_predict <- function(
 #' @param    intervals    Number of values to predict per hour
 #' @return                Hourly values weather stream
 minmax_to_hourly_vars <- function(
-    dt_minmax,
+    df_minmax,
     abg_temp,
     abg_rh,
     abg_ws,
@@ -153,7 +153,7 @@ minmax_to_hourly_vars <- function(
         writeLines("Doing prediction")
     }
     dt_temp <- minmax_to_hourly_predict(
-        dt_minmax,
+        df_minmax,
         abg_temp$c_alpha,
         abg_temp$c_beta,
         abg_temp$c_gamma,
@@ -162,7 +162,7 @@ minmax_to_hourly_vars <- function(
         intervals = intervals
     )
     dt_rh <- minmax_to_hourly_predict(
-        dt_minmax,
+        df_minmax,
         abg_rh$c_alpha,
         abg_rh$c_beta,
         abg_rh$c_gamma,
@@ -175,7 +175,7 @@ minmax_to_hourly_vars <- function(
     # Revert back to rh and turn into a percentage.
     dt_rh[, rh := 100 * (1-rh_opp)]
     dt_ws <- minmax_to_hourly_predict(
-        dt_minmax,
+        df_minmax,
         abg_ws$c_alpha,
         abg_ws$c_beta,
         abg_ws$c_gamma,
@@ -188,9 +188,9 @@ minmax_to_hourly_vars <- function(
     if (verbose) {
         writeLines("Allocating rain")
     }
-    dt_prec <- dt_minmax[, c("date", "prec")]
+    dt_prec <- df_minmax[, c("date", "prec")]
     if (prec_hr == "sunrise") {  # Place daily precipitation at sunrise.
-        dt_prec[, hr := ceiling(dt_minmax[, sunrise])]
+        dt_prec[, hr := ceiling(df_minmax[, sunrise])]
         if (any(dt_prec[, hr < 0])) {
             warning("Daily prec at sunrise before 00:00 placed at 00:00")
             dt_prec[, hr := max(hr, 0)]
@@ -236,7 +236,7 @@ minmax_to_hourly_vars <- function(
 #' Convert daily minmax weather stream to hourly weather for one station year
 #' This is an internal function, directly use `minmax_to_hourly()` instead!!
 #'
-#' @param    dt_minmax       Prepared daily minmax weather dataframe, columns:
+#' @param    df_minmax       Prepared daily minmax weather dataframe, columns:
 #'                               id, lat, long, timezone, yr, mon, day,
 #'                               temp_min, temp_max, rh_min, rh_max, ws_min,
 #'                               ws_max, prec
@@ -247,12 +247,12 @@ minmax_to_hourly_vars <- function(
 #'                               (default False)
 #' @return                   Hourly values weather stream
 minmax_to_hourly_stnyr <- function(
-    dt_minmax,
+    df_minmax,
     prec_hr,
     skip_invalid = FALSE,
     verbose = FALSE
 ) {
-    dt <- copy(dt_minmax)
+    dt <- copy(df_minmax)
     ### Check location and time data ###
     if (length(na.omit(unique(dt$lat))) != 1) {
         stop("Expected a single 'lat' each station year")

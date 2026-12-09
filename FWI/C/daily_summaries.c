@@ -451,10 +451,10 @@ int main(int argc, char *argv[]) {
                                     "duration,ffmc,dmc,dc,isi,bui,fwi,dsr,"
                                     "gfmc,gsi,gfwi,ws_smooth,isi_smooth,"
                                     "gsi_smooth";
+    /*** Load optional argument if provided, or set to default ***/
     int reset_hr;
     double bw_threshold;
     bool silent;
-    /*** Load optional argument if provided, or set to default ***/
     if (argc > 3) {
         reset_hr = atoi(argv[3]);
     }
@@ -495,20 +495,20 @@ int main(int argc, char *argv[]) {
         printf("Opening input file >>> %s\n", argv[1]);
     }
     if (inp == NULL) {
-        printf("\n\n ***** FILE  %s  does not exist\n", argv[1]);
+        printf("\nError: Input file does not exist\n%s\n", argv[1]);
         exit(1);
     }
     check_header_match(inp, header_in);
     FILE *out = fopen(argv[2], "w");
     if (out == NULL) {
-        printf("\n\n***** FILE %s can not be opened\n", argv[2]);
+        printf("\nError: Output file can not be opened\n%s\n", argv[2]);
         exit(1);
     }
     if (!silent) {
         printf("Saving outputs to file >>> %s\n\n", argv[2]);
     }
     fprintf(out, "%s\n", header_out);
-    /*** run generate_daily_summaries() ***/
+    /*** Start calculation ***/
     if (!silent) {
         puts("Summarizing to daily");
     }

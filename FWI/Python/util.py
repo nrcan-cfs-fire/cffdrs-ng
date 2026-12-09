@@ -84,14 +84,15 @@ def is_sequential_hours(df, print_gaps = True):
 # Calculate start and end times of the drying day based on location and date.
 # Can also calculate hourly solar radiation using vapour pressure deficit
 #
-# @param    df            Dataframe of weather data to add columns to
+# @param    df_wx         Dataframe of weather data to add columns to
+# @param    za            Zenith angle defining sunrise/sunset (°)
 # @param    get_solrad    Whether to calculate solar radiation (default False)
 # @return                 Original dataframe with new columns:
 #                             sunrise, sunset, sunlight_hours, [solrad]
-def sun_times(df, get_solrad = False):
-    df2 = df.copy()
-    cols = [x.lower() for x in df2.columns]
-    df2.columns = cols
+def sun_times(df_wx, za = 90.833, get_solrad = False):
+    df = df_wx.copy().reset_index(drop = True)
+    cols = [x.lower() for x in df.columns]
+    df.columns = cols
     # Columns that define unique locations and days to split along.
     cols_day = ["lat", "long", "timezone", "date"]
     ### Check for required columns ###
@@ -102,10 +103,10 @@ def sun_times(df, get_solrad = False):
         if c not in cols:
             raise RuntimeError(c + " column required for get_sunrise()")
     if "date" not in cols:
-        df2["date"] = df2["timestamp"].apply(lambda ts: ts.date())
+        df["date"] = df["timestamp"].apply(lambda ts: ts.date())
     ### Calculate drying day start and end times ###
     # Based on generalized solar position equations.
-    df_loc_dt = df2[cols_day].drop_duplicates()
+    df_loc_dt = df[cols_day].drop_duplicates()
     df_dt = df_loc_dt[["date"]].drop_duplicates()
     # t_od is the ordinal date (julian day).
     df_dt["t_od"] = df_dt["date"].apply(lambda d: int(d.strftime("%j")))
@@ -128,7 +129,7 @@ def sun_times(df, get_solrad = False):
     ))
     # za_rad is the solar zenith angle at the start and end of the drying day,
     # in radians (90.833° for standard sunrise and sunset).
-    za_rad = 90.833 * pi / 180
+    za_rad = za * pi / 180
     df_dt = pd.merge(df_loc_dt, df_dt, on = ["date"])
     # cos_ha_z is the cosine of the solar hour angle at za_rad.
     df_dt["cos_ha_z"] = df_dt.apply(lambda x: (
@@ -147,7 +148,7 @@ def sun_times(df, get_solrad = False):
         lambda x: (720-4*(x["long"]-x["ha_z"])-x["eot"])/60 + x["timezone"],
         axis = 1
     )
-    df_all = pd.merge(df2, df_dt, on = cols_day)
+    df_all = pd.merge(df, df_dt, on = cols_day)
     ### Calculate solar radiation ###
     if get_solrad:
         # ha is the solar hour angle, in radians.
