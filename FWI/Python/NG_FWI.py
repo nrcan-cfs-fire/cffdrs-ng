@@ -244,7 +244,7 @@ def duff_moisture_code(
     ### Calculate drying phase ###
     # Since sunset can be > 24, check hr + 24 (ignoring change between days).
     if (sr <= hr <= ss or (hr < 6 and sr <= hr + 24 <= ss)):  # Daytime.
-        if round(temp, 1) < 0:
+        if temp <= 0:
             k = 0
         else:
             k = DMC_DRY_RATE * (temp+DMC_OFFSET_TEMP) * (100-rh) / 43.43
@@ -289,7 +289,7 @@ def drought_code(
     ### Calculate drying phase ###
     # Since sunset can be > 24, check hr + 24 (ignoring change between days).
     if (sr <= hr <= ss or (hr < 6 and sr <= hr + 24 <= ss)):  # Daytime.
-        if round(temp, 1) <= 0:
+        if temp <= 0:
             pe = 0
         else:
             pe = DC_DRY_RATE*(temp+DC_OFFSET_TEMP) + 3/16
@@ -309,7 +309,7 @@ def drought_code(
 def initial_spread_index(ws, ffmc):
     mcffmc = ffmc_to_mcffmc(ffmc)
     # Wind effect.
-    if round(ws) < 40:
+    if ws < 40:
         f_w = exp(0.05039 * ws)
     else:
         f_w = 12 * (1-exp(-0.0818*(ws-28)))
@@ -409,38 +409,23 @@ def grassland_fuel_moisture_code(
     else:
         rh_g = rh * pow(10, 7.5*(temp/(temp+237)-temp_g/(temp_g+237)))
     # Minimum relative humidity of grassland fuels is 2%.
-    # rh_g = max(rh_g, 2)
+    rh_g = max(rh_g, 2)
     e_1 = 0.27 * (26.7-temp_g) * (1-exp(-0.115*rh_g))
     e_w = 1.42*pow(rh_g, 0.512) + 12*exp((rh_g-100)/18) + e_1
     e_d = 1.62*pow(rh_g, 0.532) + 13.7*exp((rh_g-100)/13) + e_1
-    if mcr > e_d:  # MC above equilibrium, dry by evaporation.
-        eta = rh_g / 100
-        k0 = 0.424*(1-pow(eta, 1.7)) + 0.0694*sqrt(ws)*(1-pow(eta, 8))
-        k = 0.389633 * k0 * exp(0.0365*temp_g)
-        mc = e_d + (mcr-e_d)*pow(10, -delta_t*k)
-    elif mcr >= e_w:  # MC at equilibrium, no change after precipitation.
-        k = None
-        mc = mcr
-    else:  # Moisture content below equilibrium, wet by adsorption.
+    if mcr < e_w:  # Moisture content below equilibrium, wet by adsorption.
         eta = (100-rh_g) / 100
         k0 = 0.424*(1-pow(eta, 1.7)) + 0.0694*sqrt(ws)*(1-pow(eta, 8))
         k = 0.389633 * k0 * exp(0.0365*temp_g)
         mc = e_w + (mcr-e_w)*pow(10, -delta_t*k)
-    # if mcr < e_w:  # Moisture content below equilibrium, wet by adsorption.
-    #     eta = (100-rh_g) / 100
-    #     k0 = 0.424*(1-pow(eta, 1.7)) + 0.0694*sqrt(ws)*(1-pow(eta, 8))
-    #     k = 0.389633 * k0 * exp(0.0365*temp_g)
-    #     mc = e_w + (mcr-e_w)*pow(10, -delta_t*k)
-    # elif mcr <= e_d:  # MC at equilibrium, no change after precipitation.
-    #     mc = mcr
-    #     eta = None
-    #     k0 = None
-    #     k = None
-    # else:  # MC above equilibrium, dry by evaporation.
-    #     eta = rh_g / 100
-    #     k0 = 0.424*(1-pow(eta, 1.7)) + 0.0694*sqrt(ws)*(1-pow(eta, 8))
-    #     k = 0.389633 * k0 * exp(0.0365*temp_g)
-    #     mc = e_d + (mcr-e_d)*pow(10, -delta_t*k)
+    elif mcr <= e_d:  # MC at equilibrium, no change after precipitation.
+        k = None
+        mc = mcr
+    else:  # MC above equilibrium, dry by evaporation.
+        eta = rh_g / 100
+        k0 = 0.424*(1-pow(eta, 1.7)) + 0.0694*sqrt(ws)*(1-pow(eta, 8))
+        k = 0.389633 * k0 * exp(0.0365*temp_g)
+        mc = e_d + (mcr-e_d)*pow(10, -delta_t*k)
     return mc, mcr, temp_g, rh_g, e_w, e_d, k
 
 # Aliases for grassland_fuel_moisture_code().
@@ -514,9 +499,9 @@ def grassland_spread_index(mcgfmc, ws, cur, standing):
     ### Fine fuel moisture effect ###
     if mcgfmc < 12:
         f_f = exp(-0.108 * mcgfmc)
-    elif mcgfmc < 20 and round(ws) < 10:
+    elif mcgfmc < 20 and ws < 10:
         f_f = -0.0342*mcgfmc + 0.6838
-    elif mcgfmc < 23.9 and round(ws) >= 10:
+    elif mcgfmc < 23.9 and ws >= 10:
         f_f = -0.0228*mcgfmc + 0.547
     else:
         f_f = 0
@@ -599,22 +584,11 @@ def _hfwi_stnyr(
     # Use first year in data for matted to standing transition date and adjust
     # between Northern or Southern Hemisphere (S_HEMISPHERE = 0 or 1 resp.).
     # Does not account for fire seasons continuous across multiple years.
-    # DATE_GRASS_STANDING = datetime.date(
-    #     year = df.at[0, "yr"] + S_HEMISPHERE,
-    #     month = MON_STANDING,
-    #     day = DAY_STANDING
-    # )
     DATE_GRASS_STANDING = datetime.date(
-        df.at[0, "yr"], 
-        MON_STANDING,
-        DAY_STANDING
+        year = df.at[0, "yr"] + S_HEMISPHERE,
+        month = MON_STANDING,
+        day = DAY_STANDING
     )
-    if DATE_GRASS_STANDING < df.at[0, "date"]:
-        DATE_GRASS_STANDING = datetime.date(
-            df.at[0, "yr"] + 1, 
-            MON_STANDING,
-            DAY_STANDING
-        )
     results = []  # List of dictionaries that are the output rows.
     ### Loop over every row of weather data ###
     for i in range(df.shape[0]):
@@ -892,13 +866,13 @@ def hfwi(
     if not silent:
         print("Startup values used:")
         if ffmc_old is None:
-            print(f"FFMC = None and mcffmc = {mcffmc_old:.1f} %")
+            print(f"FFMC = None and mcffmc = {mcffmc_old:.4f} %")
         elif mcffmc_old is None:
-            print(f"FFMC = {ffmc_old:.1f} and mcffmc = None")
-        print(f"DMC = {dmc_old:.1f} and DC = {dc_old:.1f}")
+            print(f"FFMC = {ffmc_old:.4f} and mcffmc = None")
+        print(f"DMC = {dmc_old:.4f} and DC = {dc_old:.4f}")
         print(f"mcgfmc matted = {mcgfmc_matted_old:.4f} % "
               f"and standing = {mcgfmc_standing_old:.4f} %")
-        print(f"cumulative precipitation = {prec_cumulative_old} mm and "
+        print(f"cumulative precipitation = {prec_cumulative_old:.4f} mm and "
               f"canopy drying = {canopy_drying_old}\n")
     ### Loop over every station year if not continuous multiyear data ###
     df_out_list = []

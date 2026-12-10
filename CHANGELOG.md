@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. The format 
 ## To be released
 
 ### Added
+- Minimum relative humidity of grassland fuels is set to 2% (*Python* and *R*)
 - Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python*, *R*)
 - Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*)
 - `DEBUG` parameter to output extra moisture code calculation columns (*Python* and *R*)
@@ -41,7 +42,12 @@ All notable changes to this project will be documented in this file. The format 
 | `row_minmax`     | `wx_minmax`      |
 | `flags`          | `need_optionals` |
 
+### Removed
+- Southern hemisphere consideration for matted to standing grassland transition (to fix for live continuous runs, see below) (*Python* and *R*)
+- Rounding `temp` or `ws` when checking against thresholds (*Python* and *R*)
+
 ### Fixed
+- GFMC not switching to standing grassland fuels in live continuous runs
 - Minor difference in default solar radiation calculation in *C* version (*C*)
 - `minmax_to_hourly()` not using previous sunset after midnight hours (*Python*, *R*)
 - Reconciled outputs of **make_hourly** in *C* to *Python* and *R* versions (*C*)

@@ -257,7 +257,7 @@ duff_moisture_code <- function(
     # Since sunset can be > 24, check hr + 24 (ignoring change between days).
     if ((hr >= sr && hr <= ss) ||
             (hr < 6 && (hr + 24 >= sr && hr + 24 <= ss))) {  # Daytime.
-        if (round(temp, 1) < 0) {
+        if (temp <= 0) {
             k <- 0
         }
         else {
@@ -307,7 +307,7 @@ drought_code <- function(
     # Since sunset can be > 24, check hr + 24 (ignoring change between days).
     if ((hr >= sr && hr <= ss) ||
             (hr < 6 && (hr + 24 >= sr && hr + 24 <= ss))) {  # Daytime.
-        if (round(temp, 1) <= 0) {
+        if (temp <= 0) {
             pe <- 0
         }
         else{
@@ -331,7 +331,7 @@ drought_code <- function(
 initial_spread_index <- Vectorize(function(ws, ffmc) {  # Vectorize for daysum.
     mcffmc <- ffmc_to_mcffmc(ffmc)
     # Wind effect.
-    if (round(ws) < 40) {
+    if (ws < 40) {
         f_w <- exp(0.05039 * ws)
     }
     else {
@@ -445,7 +445,7 @@ grassland_fuel_moisture_code <- function(
         rh_g <- rh * 10^(7.5*(temp/(temp+237)-temp_g/(temp_g+237)))
     }
     # Minimum relative humidity of grassland fuels is 2%.
-    # rh_g <- max(rh_g, 2)
+    rh_g <- max(rh_g, 2)
     e_1 <- 0.27 * (26.7-temp_g) * (1-exp(-0.115*rh_g))
     e_w <- 1.42*rh_g^0.512 + 12*exp((rh_g-100)/18) + e_1
     e_d <- 1.62*rh_g^0.532 + 13.7*exp((rh_g-100)/13) + e_1
@@ -546,10 +546,10 @@ grassland_spread_index <- function(mcgfmc, ws, cur, standing) {
     if (mcgfmc < 12) {
         f_f <- exp(-0.108 * mcgfmc)
     }
-    else if (mcgfmc < 20 && round(ws) < 10) {
+    else if (mcgfmc < 20 && ws < 10) {
         f_f <- -0.0342*mcgfmc + 0.6838
     }
-    else if (mcgfmc < 23.9 && round(ws) >= 10) {
+    else if (mcgfmc < 23.9 && ws >= 10) {
         f_f <- -0.0228*mcgfmc + 0.547
     }
     else {
@@ -641,16 +641,14 @@ grass_fire_weather_index <- grassland_fire_weather_index
     mcgfmc_standing <- mcgfmc_standing_old
     prec_sum0 <- prec_cumulative_old
     drying <- canopy_drying_old
-    # use first year in data for transition btwn matted and standing
-    # does not account for fire seasons continuous across multiple years
-    DATE_GRASS_STANDING <- make_date(dt[1, yr], MON_STANDING, DAY_STANDING)
-    if (DATE_GRASS_STANDING < dt[1, date]) {  # next year if first date passed
-        DATE_GRASS_STANDING <- make_date(
-            dt[1, yr] + 1,
-            MON_STANDING,
-            DAY_STANDING
-        )
-    }
+    # Use first year in data for matted to standing transition date and adjust
+    # between Northern or Southern Hemisphere (S_HEMISPHERE = 0 or 1 resp.).
+    # Does not account for fire seasons continuous across multiple years.
+    DATE_GRASS_STANDING <- make_date(
+        dt[1, yr] + S_HEMISPHERE,
+        MON_STANDING,
+        DAY_STANDING
+    )
     dt_stnyr_list <- list()  # List of one row output data tables.
     ### Loop over every row of weather data ###
     for (i in 1:nrow(dt)) {
@@ -949,25 +947,25 @@ hfwi <- function(
         if (is.na(ffmc_old)) {
             writeLines(paste(
                 "FFMC = NA and mcffmc =",
-                round(mcffmc_old, 1),
+                round(mcffmc_old, 4),
                 "%"
             ))
         }
         else if (is.na(mcffmc_old)) {
-            writeLines(paste("FFMC =", round(ffmc_old, 1), "and mcffmc = NA"))
+            writeLines(paste("FFMC =", round(ffmc_old, 4), "and mcffmc = NA"))
         }
-        writeLines(paste("DMC =", round(dmc_old, 1), "and DC =",
-                         round(dc_old, 1)))
+        writeLines(paste("DMC =", round(dmc_old, 4), "and DC =",
+                         round(dc_old, 4)))
         writeLines(paste(
             "mcgfmc matted =",
-            round(mcgfmc_matted_old, 1),
+            round(mcgfmc_matted_old, 4),
             "% and standing =",
-            round(mcgfmc_standing_old, 1),
+            round(mcgfmc_standing_old, 4),
             "%"
         ))
         writeLines(paste(
             "cumulative precipitation =",
-            round(prec_cumulative_old, 1),
+            round(prec_cumulative_old, 4),
             "mm and canopy drying =",
             canopy_drying_old,
             "\n"
