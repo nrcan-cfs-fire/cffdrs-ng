@@ -15,8 +15,6 @@ Utility functions for FWI2025.
 #ifndef _UTIL_H
 #define _UTIL_H
 
-#include <math.h>
-#include <stdbool.h>
 #include <stdio.h>
 #include <time.h>
 
@@ -36,27 +34,17 @@ Utility functions for FWI2025.
 struct wx_hr
 {
     // Location. "long" is reserved in C, unlike in Python and R.
-    double lat;
-    double lon;
+    double lat, lon;
     // Time. "timezone" is type double to allow for fractional UTC offsets.
     double timezone;
-    int year;
-    int mon;
-    int day;
-    int hour;
+    int year, mon, day, hour;
     struct tm timestamp;
     // Hourly weather.
-    double temp;
-    double rh;
-    double ws;
-    double rain;
+    double temp, rh, ws, prec;
     // Grassland parameters (optional inputs).
-    double percent_cured;
-    double grass_fuel_load;
-    double solrad;
+    double percent_cured, grass_fuel_load, solrad;
     // Drying day start and end times (calculated).
-    double sunrise;
-    double sunset;
+    double sunrise, sunset;
 };
 
 /**
@@ -65,17 +53,11 @@ struct wx_hr
 struct wx_day
 {
     // Location. "long" is reserved in C, unlike in Python and R.
-    double lat;
-    double lon;
+    double lat, lon;
     // Time.
-    int year;
-    int mon;
-    int day;
+    int year, mon, day;
     // Daily weather.
-    double temp;
-    double rh;
-    double ws;
-    double rain;
+    double temp, rh, ws, prec;
 };
 
 /**
@@ -84,47 +66,25 @@ struct wx_day
 struct wx_minmax
 {
     // Location. "long" is reserved in C, unlike in Python and R.
-    double lat;
-    double lon;
+    double lat, lon;
     // Time. "timezone" is type double to allow for fractional UTC offsets.
     double timezone;
-    int year;
-    int mon;
-    int day;
+    int year, mon, day;
     struct tm date;
     // Daily minmax weather.
-    double temp_min;
-    double temp_max;
-    double rh_min;
-    double rh_max;
-    double ws_min;
-    double ws_max;
-    double prec;
+    double temp_min, temp_max, rh_min, rh_max, ws_min, ws_max, prec;
     // Inverted and swapped rh (opposite behaviour from temp and ws).
-    double rh_opp_min;
-    double rh_opp_max;
+    double rh_opp_min, rh_opp_max;
     // Times required to define the transition between sine and exp curves.
-    double sunrise;
-    double sunset;
+    double sunrise, sunset;
 };
 
 /**
  * Flags for if an optional input is not provided and needs to be calculated
  */
-struct need_optionals
+struct optional_params
 {
-    bool need_grass_fuel_load;
-    bool need_percent_cured;
-    bool need_solrad;
-};
-
-/**
- * Cumulative precipitation values
- */
-struct rain_intercept
-{
-    double rain_total_prev;
-    int drying_since_intercept;
+    bool need_grass_fuel_load, need_percent_cured, need_solrad;
 };
 
 
@@ -147,7 +107,7 @@ char* version();
  *                         [grass_fuel_load, percent_cured, solrad]
  */
 void check_header_FWI(FILE *input, const char *header,
-                      struct need_optionals *f);
+                      struct optional_params *f);
 
 /**
  * Check that the file header (columns) matches the given string or else exit
@@ -184,7 +144,7 @@ void check_inputs(double temp, double rh, double wind, double rain,
 /**
  * Read a row from an hourly weather CSV file
  */
-int read_row_inputs(FILE *inp, struct wx_hr *r, struct need_optionals *f,
+int read_row_inputs(FILE *inp, struct wx_hr *r, struct optional_params *f,
                     float def_grass_fuel_load, int def_mon_curing,
                     int def_day_curing);
 
@@ -197,24 +157,6 @@ int read_row_daily(FILE *inp, struct wx_day *r);
  * Read a row from a daily minmax weather CSV file
  */
 int read_row_minmax(FILE *inp, struct wx_minmax *r);
-
-/**
- * Maximum of two doubles
- * 
- * @param    x    First value
- * @param    y    Second value
- * @return        The larger value of the two
- */
-double _max(double x, double y);
-
-/**
- * Minimum of two doubles
- * 
- * @param    x    First value
- * @param    y    Second value
- * @return        The smaller value of the two
- */
-double _min(double x, double y);
 
 /**
  * Determine if a year is a leap year or not (common year)
@@ -253,10 +195,11 @@ double solar_radiation(struct wx_hr *r);
  * @param    lon          Longitude [DD]
  * @param    timezone     UTC offset
  * @param    timestamp    tm structure for year and yday (julian)
- * @param    suntime      double array [2] to output sunrise and sunset
+ * @param    za           Zenith angle defining sunrise/sunset [°]
+ * @param    t_sun        Double array [2] to output sunrise and sunset
  */
 void sun_times(double lat, double lon, double timezone, struct tm timestamp,
-               double *suntime);
+               double za, double *t_sun);
 
 // Alias for sun_times().
 #define sunrise_sunset sun_times

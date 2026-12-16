@@ -148,8 +148,8 @@ def generate_daily_summaries(
             df_date["ws_smooth"] = smooth_binomial_5pt(df_date["ws"])
             df_date["isi_smooth"] = df_date.apply(
                 lambda row: NG_FWI.initial_spread_index(
-                    row["ws_smooth"],
-                    row["ffmc"]
+                    row["ffmc"],
+                    row["ws_smooth"]
                 ),
                 axis = 1
             )

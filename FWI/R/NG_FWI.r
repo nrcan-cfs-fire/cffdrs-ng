@@ -104,6 +104,7 @@ canopy_intercept <- function(prec, prec_sum0, drying) {
 }
 
 #' Convert Fine Fuel Moisture Code (FFMC) to fine fuel moisture content [%]
+#' 
 #' @param    ffmc    FFMC
 #' @return           Fine fuel moisture content [%]
 ffmc_to_mcffmc <- function(ffmc) {
@@ -111,6 +112,7 @@ ffmc_to_mcffmc <- function(ffmc) {
 }
 
 #' Convert fine fuel moisture content [%] to FFMC
+#' 
 #' @param    mcffmc    Fine fuel moisture content [%]
 #' @return             FFMC
 mcffmc_to_ffmc <- function(mcffmc) {
@@ -118,6 +120,7 @@ mcffmc_to_ffmc <- function(mcffmc) {
 }
 
 #' Convert Duff Moisture Code (DMC) to duff moisture content [%]
+#' 
 #' @param    dmc    DMC
 #' @return          Duff moisture content [%]
 dmc_to_mcdmc <- function(dmc) {
@@ -125,6 +128,7 @@ dmc_to_mcdmc <- function(dmc) {
 }
 
 #' Convert duff moisture content [%] to DMC
+#' 
 #' @param    mcdmc    Duff moisture content [%]
 #' @return            DMC
 mcdmc_to_dmc <- function(mcdmc) {
@@ -132,6 +136,7 @@ mcdmc_to_dmc <- function(mcdmc) {
 }
 
 #' Convert Drought Code (DC) to DC moisture content [%]
+#' 
 #' @param    dc    DC
 #' @return         DC moisture content [%]
 dc_to_mcdc <- function(dc) {
@@ -139,6 +144,7 @@ dc_to_mcdc <- function(dc) {
 }
 
 #' Convert DC moisture content [%] to DC
+#' 
 #' @param    mcdc    DC moisture content [%]
 #' @return           DC
 mcdc_to_dc <- function(mcdc) {
@@ -214,12 +220,12 @@ hourly_fine_fuel_moisture <- fine_fuel_moisture_code
 #'
 #' @param    mc0          Previous duff moisture content [%]
 #' @param    hr           Time of day [h]
-#' @param    temp         Temperature [°a]C]
+#' @param    temp         Temperature [°C]
 #' @param    rh           Relative humidity [%]
 #' @param    prec         Precipitation [mm]
 #' @param    sr           Sunrise [h]
 #' @param    ss           Sunset [h]
-#' @param    prec_sum0    Previous cumulative precipitation this rain event [mm]
+#' @param    prec_sum0    Previous cumulative prec this rain event [mm]
 #' @param    delta_t      Duration of timestep [h] (default 1)
 #' @return                List of: Duff moisture content [%],
 #'                            DMC effective prec [mm], DMC b parameter,
@@ -325,10 +331,10 @@ drought_code <- function(
 
 #' Calculate hourly Initial Spread Index (ISI)
 #'
-#' @param    ws      Wind speed at 10 m [km/h]
 #' @param    ffmc    FFMC
+#' @param    ws      Wind speed at 10 m [km/h]
 #' @return           ISI
-initial_spread_index <- Vectorize(function(ws, ffmc) {  # Vectorize for daysum.
+initial_spread_index <- Vectorize(function(ffmc, ws) {  # Vectorize for daysum.
     mcffmc <- ffmc_to_mcffmc(ffmc)
     # Wind effect.
     if (ws < 40) {
@@ -373,7 +379,7 @@ fire_weather_index <- function(isi, bui) {
         b = 0.1 * isi * (0.626*bui^0.809+2)
     }
     else {
-        b <- 100 * isi / ((108.64/exp(0.023*bui))+25)
+        b <- 100 * isi / (108.64/exp(0.023*bui)+25)
     }
     if (b <= 1) {
         fwi <- b
@@ -495,10 +501,10 @@ grass_curing_factor <- grassland_curing_factor
 #' Grassland Fuel Moisture Code (GFMC)
 #'
 #' @param    mc     Grassland fuel moisture content [%]
-#' @param    cur    Grassland curing [%]
 #' @param    ws     Wind speed at 10 m [km/h]
+#' @param    cur    Grassland curing [%]
 #' @return          GFMC
-mcgfmc_to_gfmc <- function(mc, cur, ws) {
+mcgfmc_to_gfmc <- function(mc, ws, cur) {
     # Estimate 2 m open wind speed as 75% of 10 m open wind speed.
     ws_2m <- 0.75 * ws
     # Calculate the probability of sustained flaming due to a small ember.
@@ -719,7 +725,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
             cur$k_dc <- DC[[4]]
         }
         # Indices.
-        cur$isi <- initial_spread_index(cur$ws, cur$ffmc)
+        cur$isi <- initial_spread_index(cur$ffmc, cur$ws)
         cur$bui <- buildup_index(cur$dmc, cur$dc)
         cur$fwi <- fire_weather_index(cur$isi, cur$bui)
         cur$dsr <- daily_severity_rating(cur$fwi)
@@ -773,7 +779,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
             standing <- TRUE
             mcgfmc <- mcgfmc_standing
         }
-        cur$gfmc <- mcgfmc_to_gfmc(mcgfmc, cur$percent_cured, cur$ws)
+        cur$gfmc <- mcgfmc_to_gfmc(mcgfmc, cur$ws, cur$percent_cured)
         cur$gsi <- grassland_spread_index(
             mcgfmc = mcgfmc,
             ws = cur$ws,
@@ -796,7 +802,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
 #'                                      [id], lat, long, [timezone], yr, mon,
 #'                                      day, hr, temp, rh, ws, prec, [solrad],
 #'                                      [percent_cured], [grass_fuel_load]
-#' @param    timezone               UTC offset (default None, for column 
+#' @param    timezone               UTC offset [h] (default None, for column 
 #'                                      provided in df_wx)
 #' @param    ffmc_old               Previous FFMC value (default 85, None for 
 #'                                      input in mcffmc_old instead)
@@ -941,6 +947,8 @@ hfwi <- function(
     }
     stopifnot(dmc_old >= 0)
     stopifnot(dc_old >= 0)
+    stopifnot(mcgfmc_matted_old >= 0)
+    stopifnot(mcgfmc_standing_old >= 0)
     ### Print message with the startup values used ###
     if (!silent) {
         writeLines("Startup values used:")

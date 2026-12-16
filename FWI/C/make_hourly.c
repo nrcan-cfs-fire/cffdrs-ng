@@ -82,7 +82,7 @@ int main(int argc, char *argv[])
              "                lat, long, yr, mon, day, temp_min, temp_max,\n"
              "                rh_min, rh_max, ws_min, ws_max, prec\n"
              "output      Output CSV file name and location\n"
-             "timezone    UTC offset\n"
+             "timezone    UTC offset [h]\n"
              "prec_hr     Hour when daily precipitation occurs "
                              "(default sunrise)\n"
              "silent      Suppresses informative print statements "
@@ -178,7 +178,7 @@ int main(int argc, char *argv[])
     struct tm date0 = wx.date;
     date0.tm_mday--; // Decrease day by one (mktime handles month transitions).
     mktime(&date0);
-    sun_times(wx.lat, wx.lon, wx.timezone, date0, t_sun);
+    sun_times(wx.lat, wx.lon, wx.timezone, date0, 90.833, t_sun);
     sunset0 = t_sun[1];
     noon0 = (t_sun[1]-t_sun[0])/2.0 + t_sun[0];
     f0 = (t_sun[1]-t_sun[0]-C_TEMP[0]) / (noon0+C_TEMP[1]-t_sun[0]-C_TEMP[0]);
@@ -189,7 +189,7 @@ int main(int argc, char *argv[])
     f0 = (t_sun[1]-t_sun[0]-C_WS[0]) / (noon0+C_WS[1]-t_sun[0]-C_WS[0]);
     ws_ss0 = wx.ws_min + (wx.ws_max-wx.ws_min)*sin((M_PI/2.0)*f0);
     // Initialize sunrise and sunset for the first day.
-    sun_times(wx.lat, wx.lon, wx.timezone, wx.date, t_sun);
+    sun_times(wx.lat, wx.lon, wx.timezone, wx.date, 90.833, t_sun);
     wx.sunrise = t_sun[0];
     wx.sunset = t_sun[1];
     while (err > 0) {
@@ -210,7 +210,7 @@ int main(int argc, char *argv[])
             mktime(&wx2.date);
         }
         // Calculate sunrise and sunset for tomorrow.
-        sun_times(wx2.lat, wx2.lon, wx2.timezone, wx2.date, t_sun);
+        sun_times(wx2.lat, wx2.lon, wx2.timezone, wx2.date, 90.833, t_sun);
         wx2.sunrise = t_sun[0];
         wx2.sunset = t_sun[1];
         /*** Predict temp, rh, and ws ***/
@@ -281,12 +281,10 @@ int main(int argc, char *argv[])
         for (int h = 0; h < 24; ++h) {
             // Remember to revert rh_opp back to rh and turn into a percentage.
             save_csv(out,
-                    "%.4f,%.4f,%d,%d,%d,%d,"
-                    "%.4f,%.4f,%.4f,"
-                    "%f\n",
-                    wx.lat, wx.lon, wx.year, wx.mon, wx.day, h,
-                    v_temp[h], 100.0 * (1.0-v_rh_opp[h]), v_ws[h],
-                    v_prec[h]);
+                     "%f,%f,%d,%d,%d,%d,"
+                     "%.4f,%.4f,%.4f,%f\n",
+                     wx.lat, wx.lon, wx.year, wx.mon, wx.day, h,
+                     v_temp[h], 100.0 * (1.0-v_rh_opp[h]), v_ws[h], v_prec[h]);
         }
         /*** Shift variables one day back ***/
         sunset0 = wx.sunset;

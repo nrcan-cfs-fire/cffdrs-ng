@@ -84,7 +84,7 @@ is_sequential_hours <- function(dt, print_gaps = TRUE) {
 #' Can also calculate hourly solar radiation using vapour pressure deficit
 #'
 #' @param    dt            Datatable of weather data to add columns to
-#' @param    za            Zenith angle defining sunrise/sunset (°)
+#' @param    za            Zenith angle defining sunrise/sunset [°]
 #' @param    get_solrad    Whether to calculate solar radiation (default FALSE)
 #' @return                 Original datatable with new columns:
 #'                             sunrise, sunset, sunlight_hours, [solrad]

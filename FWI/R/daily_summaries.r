@@ -146,7 +146,7 @@ generate_daily_summaries <- function(
             ### Find daily peak active burning hour ###
             df_date <- df_date[, ws_smooth := smooth_binomial_5pt(ws)]
             df_date <- df_date[,
-                isi_smooth := initial_spread_index(ws_smooth, ffmc)
+                isi_smooth := initial_spread_index(ffmc, ws_smooth)
             ]
             max_ffmc <- df_date[, max(ffmc)]
             if (max_ffmc < 85.0) {

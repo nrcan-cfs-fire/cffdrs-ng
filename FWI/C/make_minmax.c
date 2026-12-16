@@ -141,9 +141,11 @@ int main(int argc, char *argv[])
         /*** Calculate minmax wind speed ***/
         ws_min = 0.15 * cur.ws;
         ws_max = 1.25 * cur.ws;
-        save_csv(out, "%.4f,%.4f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%f\n",
+        save_csv(out,
+                 "%f,%f,%d,%d,%d,"
+                 "%f,%f,%f,%f,%f,%f,%f\n",
                  cur.lat, cur.lon, cur.year, cur.mon, cur.day,
-                 temp_min, temp_max, rh_min, rh_max, ws_min, ws_max, cur.rain);
+                 temp_min, temp_max, rh_min, rh_max, ws_min, ws_max, cur.prec);
         err = read_row_daily(inp, &cur);
     }
     /*** Close connections and return ***/

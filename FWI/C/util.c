@@ -13,8 +13,8 @@ Utility functions for FWI2025.
 /*** Import packages *********************************************************/
 
 #include "util.h"
+#include <math.h>
 #include <stdarg.h>
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,7 +32,7 @@ char* version()
 }
 
 void check_header_FWI(FILE *input, const char *header_req,
-                      struct need_optionals *f)
+                      struct optional_params *f)
 {
     // Template combining required and optional columns.
     char header_full[200];
@@ -176,7 +176,7 @@ void check_inputs(double temp, double rh, double wind, double rain,
     }
 }
 
-int read_row_inputs(FILE *inp, struct wx_hr *r, struct need_optionals *f,
+int read_row_inputs(FILE *inp, struct wx_hr *r, struct optional_params *f,
                     float def_grass_fuel_load, int def_mon_curing,
                     int def_day_curing)
 {
@@ -205,7 +205,7 @@ int read_row_inputs(FILE *inp, struct wx_hr *r, struct need_optionals *f,
     r->temp = atof(strtok(NULL, ","));
     r->rh = atof(strtok(NULL, ","));
     r->ws = atof(strtok(NULL, ","));
-    r->rain = atof(strtok(NULL, ","));
+    r->prec = atof(strtok(NULL, ","));
     // Make the timestamp.
     struct tm ts = {
         .tm_year = r->year - 1900,  // Years since 1900.
@@ -237,7 +237,7 @@ int read_row_inputs(FILE *inp, struct wx_hr *r, struct need_optionals *f,
     else {
         r->solrad = atof(strtok(NULL, ","));
     }
-    check_inputs(r->temp, r->rh, r->ws, r->rain, r->grass_fuel_load,
+    check_inputs(r->temp, r->rh, r->ws, r->prec, r->grass_fuel_load,
                  r->percent_cured, r->solrad);
     return err;
 }
@@ -251,9 +251,9 @@ int read_row_daily(FILE *inp, struct wx_day *r)
                      "%lf%c%lf%c%lf%c%lf",
                      &r->lat, a, &r->lon, a,
                      &r->year, a, &r->mon, a, &r->day, a,
-                     &r->temp, a, &r->rh, a, &r->ws, a, &r->rain);
+                     &r->temp, a, &r->rh, a, &r->ws, a, &r->prec);
     if (err > 0) {
-        check_weather(r->temp, r->rh, r->ws, r->rain);
+        check_weather(r->temp, r->rh, r->ws, r->prec);
     }
     return err;
 }
@@ -291,17 +291,8 @@ int read_row_minmax(FILE *inp, struct wx_minmax *r)
     return err;
 }
 
-double _max(double x, double y)
+bool is_leap(int yr)
 {
-    return (x > y ? x : y);
-}
-
-double _min(double x, double y)
-{
-    return (x < y ? x : y);
-}
-
-bool is_leap(int yr) {
   return (yr % 4 == 0 && yr % 100 != 0 || yr % 400 == 0);
 }
 
@@ -364,7 +355,7 @@ double solar_radiation(struct wx_hr *wx)
 }
 
 void sun_times(double lat, double lon, double timezone, struct tm timestamp,
-               double *suntime)
+               double za, double *t_sun)
 {
     // t_yr is the day of the year as a fraction, in radians. Accounts for leap
     // years. tm_yday is already 0-indexed (i.e. Jan 1st = 0).
@@ -382,16 +373,16 @@ void sun_times(double lat, double lon, double timezone, struct tm timestamp,
                    - 2.697e-3*cos(3.0*t_yr) + 1.48e-3*sin(3.0*t_yr));
     // za_rad is the solar zenith angle at the start and end of the drying day,
     // in radians (90.833° for standard sunrise and sunset).
-    double za_rad = 90.833 * M_PI / 180.0;
+    double za_rad = za * M_PI / 180.0;
     // cos_ha_z is the cosine of the solar hour angle at za_rad.
     double cos_ha_z = (cos(za_rad)/(cos(M_PI*lat/180.0)*cos(decl))
                        - tan(M_PI*lat/180.0)*tan(decl));
     // Keep cos_ha_z between -1 and 1.
-    cos_ha_z = _max(-1.0, _min(1.0, cos_ha_z));
+    cos_ha_z = fmax(-1.0, fmin(1.0, cos_ha_z));
     // ha_z is the solar hour angle at za_rad, in DD.
     double ha_z = 180.0 * acos(cos_ha_z) / M_PI;
-    suntime[0] = (720.0-4.0*(lon+ha_z)-eot)/60.0 + timezone;
-    suntime[1] = (720.0-4.0*(lon-ha_z)-eot)/60.0 + timezone;
+    t_sun[0] = (720.0-4.0*(lon+ha_z)-eot)/60.0 + timezone;
+    t_sun[1] = (720.0-4.0*(lon-ha_z)-eot)/60.0 + timezone;
 }
 
 double grassland_curing(int yr, int mon, int day, int start_mon, int start_day)

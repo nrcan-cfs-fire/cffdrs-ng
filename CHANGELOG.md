@@ -5,9 +5,10 @@ All notable changes to this project will be documented in this file. The format 
 ## To be released
 
 ### Added
-- Minimum relative humidity of grassland fuels is set to 2% (*Python* and *R*)
+- Minimum relative humidity of grassland fuels is now set to 2% (in `grassland_fuel_moisture_code()`)
+- `S_HEMISPHERE` parameter to control whether to add a year for matted to standing grassland transition date
+- Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*) and `sunrise_sunset()` (*C*) along with `DRYING_DAY_ZA` parameter
 - Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python*, *R*)
-- Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*)
 - `DEBUG` parameter to output extra moisture code calculation columns (*Python* and *R*)
 
 ### Changed
@@ -18,33 +19,49 @@ All notable changes to this project will be documented in this file. The format 
 | `prec_cumulative` | `prec_cumulative_old` |
 | `canopy_drying`   | `canopy_drying_old`   |
 
-- Reformatted **NG_FWI** (*Python* and *R*)
-- Reformatted **util** and **make_hourly**
-- Renamed functions (old names added as aliases for backwards compatibility (*Python* and *R*))
+- Reformatted **NG_FWI**, **util**, and **make_hourly**
+- Reformatted **NG_FWI_main.c** (*C*)
+- Renamed functions (old names added as aliases for backwards compatibility in *Python* and *R*)
 
 | Old Name                          | New Name                         | Programming Language   |
 | --------------------------------- | -------------------------------- | ---------------------- |
 | `hFWI()`                          | `hfwi()`                         | *Python* and *R*       |
-| `hourly_grass_fuel_moisture()`    | `grassland_fuel_moisture_code()` | *Python* and *R*       |
-| `curing_factor()`                 | `grassland_curing_factor()`      | *Python* and *R*       |
+| `hourly_grass_fuel_moisture()`    | `grassland_fuel_moisture_code()` | *C*, *Python*, and *R* |
+| `curing_factor()`                 | `grassland_curing_factor()`      | *C*, *Python*, and *R* |
 | `seasonal_curing()`               | `grassland_curing()`             | *C*, *Python*, and *R* |
 | `get_sunlight()`                  | `sun_times()`                    | *Python* and *R*       |
 | `sunrise_sunset()`                | `sun_times()`                    | *C*                    |
 | `single_hour_solrad_estimation()` | `solar_radiation()`              | *C*                    |
 | and many other internal functions |                                  |                        |
 
+- Reordered arguments in some internal functions for better consistency
+- Renamed parameters
+
+| Old Name         | New Name        | Programming Language   |
+| ---------------- | --------------- | ---------------------- |
+| `DMC_REGRESSION` | `DMC_DRY_RATE`  | *C*, *Python*, and *R* |
+| `DC_REGRESSION`  | `DC_DRY_RATE`   | *C*, *Python*, and *R* |
+| `MON_CURING`     | `MON_GREEN_UP`  | *C*                    |
+| `DAY_CURING`     | `DAY_GREEN_UP`  | *C*                    |
+
 - Renamed structures (*C*)
 
-| Old Name         | New Name         |
-| ---------------- | ---------------- |
-| `row`            | `wx_hr`          |
-| `row_daily`      | `wx_day`         |
-| `row_minmax`     | `wx_minmax`      |
-| `flags`          | `need_optionals` |
+| Old Name        | New Name          |
+| --------------- | ----------------- |
+| `row`           | `wx_hr`           |
+| `row_daily`     | `wx_day`          |
+| `row_minmax`    | `wx_minmax`       |
+| `flags`         | `optional_params` |
+| `hour_values`   | `fwi_hr`          |
+| `day_values`    | `fwi_day`         |
+| `daily_summary` | `daily_summaries` |
 
 ### Removed
-- Southern hemisphere consideration for matted to standing grassland transition (to fix for live continuous runs, see below) (*Python* and *R*)
-- Rounding `temp` or `ws` when checking against thresholds (*Python* and *R*)
+- Automatic southern hemisphere consideration for matted to standing grassland transition (to fix for live continuous runs, see below)
+- Rounding to 4 decimal places for inputs copied to output (*C*)
+- Rounding `temp` or `ws` when checking against thresholds
+- Separate functions to calculate grassland rates of spread (absorbed into `grassland_spread_index()`)
+- Separate function to calculate probability of sustained flaming (absorbed into `mcgfmc_to_gfmc()`)
 
 ### Fixed
 - GFMC not switching to standing grassland fuels in live continuous runs

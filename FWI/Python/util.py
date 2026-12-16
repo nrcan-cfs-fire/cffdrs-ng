@@ -85,7 +85,7 @@ def is_sequential_hours(df, print_gaps = True):
 # Can also calculate hourly solar radiation using vapour pressure deficit
 #
 # @param    df_wx         Dataframe of weather data to add columns to
-# @param    za            Zenith angle defining sunrise/sunset (°)
+# @param    za            Zenith angle defining sunrise/sunset [°]
 # @param    get_solrad    Whether to calculate solar radiation (default False)
 # @return                 Original dataframe with new columns:
 #                             sunrise, sunset, sunlight_hours, [solrad]
