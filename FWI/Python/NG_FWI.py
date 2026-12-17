@@ -576,7 +576,7 @@ def peatland_moisture_code(
     # calculate Peatland Moisture Code
     pmc = max(-10, pmc0 + (AET - 0.1 * precPMC) / Sy)
 
-    return pmc
+    return pmc, precPMC, Sy, AET
 
 def peatland_spread_index(pmc, isi):
     # calculate psi
@@ -765,14 +765,18 @@ def _stnHFWI(
         cur["gsi"] = grass_spread_index(cur["ws"], mcgfmc, cur["percent_cured"], standing)
         cur["gfwi"] = grass_fire_weather_index(cur["gsi"], cur["grass_fuel_load"])
 
-        pmc = peatland_moisture_code(
+        PMC = peatland_moisture_code(
             pmc,
             cur["temp"],
             cur["prec"],
             cur["solrad"],
             canopy["rain_total_prev"]
         )
+        pmc = PMC[0]
         cur["pmc"] = pmc
+        cur["prec_pmc"] = PMC[1]
+        cur["sy"] = PMC[2]
+        cur["aet"] = PMC[3]
         cur["psi"] = peatland_spread_index(pmc, cur["isi"])
 
         # save wetting variables for timestep-by-timestep runs
