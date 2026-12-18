@@ -21,6 +21,7 @@ source("util.r")
 FFMC_DEFAULT <- 85
 DMC_DEFAULT <- 6
 DC_DEFAULT <- 15
+PMC_DEFAULT <- 10
 # Canopy intercept.
 CANOPY_DRYING_LIMIT <- 5  # Consecutive hrs of no prec to reset canopy_drying.
 PREC_MIN_FFMC <- 0.5
@@ -590,6 +591,67 @@ grassland_fire_weather_index <- function(gsi, gfl) {
 # Alias for grassland_fire_weather_index().
 grass_fire_weather_index <- grassland_fire_weather_index
 
+#' Calculate hourly Peatland Moisture Code (PMC)
+#' Note: PMC is calculated directly without input/output of a moisture content.
+#'
+#' @param    pmc0         Previous PMC
+#' @param    temp         Temperature [°C]
+#' @param    prec         Hourly precipitation [mm]
+#' @param    solrad       Solar radiation [kW/m^2]
+#' @param    prec_sum0    Previous cumulative prec this rain event [mm]
+#' @return                Tuple of: PMC, PMC effective precipitation [mm],
+#'                            specific yield, and
+#'                            actual evapotranspiration [cm]
+peatland_moisture_code <- function(pmc0, temp, prec, solrad, prec_sum0) {
+    ### Calculate effective precipitation ###
+    prec_pmc <- prec_effective(prec, prec_sum0, 1, 0, 1)
+    ### Calculate evapotranspiration ###
+    l_vap <- 1e3 * (2.501-2.37e-3*temp)
+    sy <- 0.8674 * exp(-0.054*pmc0)
+    # Specific yield has a maximum of 1 and a minimum set at 0.1.
+    sy <- min(max(sy, 0.1), 1)
+    if (temp <= 0) {
+        aet <- 0
+    }
+    else {
+        f_pet <- 0.6135 * exp(17.052*temp/(240.97+temp)) * (
+            17.502/(240.97+temp) - 17.502*temp/(240.97+temp)^2
+        )
+        # Factor of 3.6 is to convert solar radiation from kW/m^2 to MJ/h/m^2.
+        pet <- 100 * (3.6*solrad) * f_pet / (l_vap*(f_pet+0.063))
+        if (pmc0 <= 0) {
+            aet <- pet
+        }
+        else {
+            aet <- pet * (1-0.85/(1+(exp(3.743)/pmc0)^3.45))
+        }
+    }
+    ### Calculate updated PMC ###
+    # Factor of 0.1 is to convert precipitation from mm to cm.
+    pmc <- pmc0 + (aet-0.1*prec_pmc)/sy
+    # Make sure PMC is graeter than or equal to -10.
+    pmc <- max(pmc, -10)
+    return(c(pmc, prec_pmc, sy, aet))
+}
+
+# Alias for peatland_moisture_code().
+peat_moisture_code <- peatland_moisture_code
+
+#' Calculate hourly Peatland Spead Index (PSI)
+#'
+#' @param    pmc    PMC
+#' @param    isi    ISI
+#' @return          PSI
+peatland_spread_index <- function(pmc, isi) {
+    psi <- pmc * isi / 14
+    # Make sure PSI is nonnegative.
+    psi <- max(psi, 0)
+    return(psi)
+}
+
+# Alias for peatland_spread_index().
+peat_spread_index <- peatland_spread_index
+
 #' Calculate hourly FWI components for a single station year
 #' This is an internal function, always use `hfwi()` directly instead!!
 #'
@@ -599,6 +661,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
 #' @param    dc_old                 Previous value for DC
 #' @param    mcgfmc_matted_old      Previous value for matted mcgfmc [%]
 #' @param    mcgfmc_standing_old    Previous value for standing mcgfmc [%]
+#' @param    pmc_old                Previous value for PMC
 #' @param    prec_cumulative_old    Previous cumulative precipitation this
 #'                                      rainfall [mm]
 #' @param    canopy_drying_old      Previous canopy drying
@@ -610,6 +673,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
     dc_old,
     mcgfmc_matted_old,
     mcgfmc_standing_old,
+    pmc_old,
     prec_cumulative_old,
     canopy_drying_old
 ) {
@@ -645,6 +709,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
     mcdc <- dc_to_mcdc(dc_old)
     mcgfmc_matted <- mcgfmc_matted_old
     mcgfmc_standing <- mcgfmc_standing_old
+    pmc <- pmc_old
     prec_sum0 <- prec_cumulative_old
     drying <- canopy_drying_old
     # Use first year in data for matted to standing transition date and adjust
@@ -787,6 +852,22 @@ grass_fire_weather_index <- grassland_fire_weather_index
             standing = standing
         )
         cur$gfwi <- grassland_fire_weather_index(cur$gsi, cur$grass_fuel_load)
+        ### Calculate new peatland components ###
+        PMC <- peatland_moisture_code(
+            pmc0 = pmc,
+            temp = cur$temp,
+            prec = cur$prec,
+            solrad = cur$solrad,
+            prec_sum0 = prec_sum0
+        )
+        pmc <- PMC[[1]]
+        cur$pmc <- PMC[[1]]
+        if (DEBUG) {
+            cur$prec_pmc <- PMC[[2]]
+            cur$sy <- PMC[[3]]
+            cur$aet_pmc <- PMC[[4]]
+        }
+        cur$psi <- peatland_spread_index(cur$pmc, cur$isi)
         ### Prepare for next row ###
         prec_sum0 <- prec_sum
         dt_stnyr_list <- append(dt_stnyr_list, list(cur))
@@ -814,6 +895,7 @@ grass_fire_weather_index <- grassland_fire_weather_index
 #'                                      is mcffmc equivalent to FFMC = 85)
 #' @param    mcgfmc_standing_old    Previous standing mcgfmc value [%] (default
 #'                                      is mcffmc equivalent to FFMC = 85)
+#' @param    pmc_old                Previous PMC value (default 10)
 #' @param    prec_cumulative_old    Previous cumulative precipitation 
 #'                                      this rain event [mm] (default 0)
 #' @param    canopy_drying_old      Previous canopy drying (default 0)
@@ -832,6 +914,7 @@ hfwi <- function(
     dc_old = DC_DEFAULT,
     mcgfmc_matted_old = ffmc_to_mcffmc(FFMC_DEFAULT),
     mcgfmc_standing_old = ffmc_to_mcffmc(FFMC_DEFAULT),
+    pmc_old = PMC_DEFAULT,
     prec_cumulative_old = 0,
     canopy_drying_old = 0,
     silent = FALSE,
@@ -949,6 +1032,7 @@ hfwi <- function(
     stopifnot(dc_old >= 0)
     stopifnot(mcgfmc_matted_old >= 0)
     stopifnot(mcgfmc_standing_old >= 0)
+    stopifnot(pmc_old >= -10)
     ### Print message with the startup values used ###
     if (!silent) {
         writeLines("Startup values used:")
@@ -971,6 +1055,7 @@ hfwi <- function(
             round(mcgfmc_standing_old, 4),
             "%"
         ))
+        writeLines(paste("PMC =", round(pmc_old, 4)))
         writeLines(paste(
             "cumulative precipitation =",
             round(prec_cumulative_old, 4),
@@ -1006,6 +1091,7 @@ hfwi <- function(
                 dc_old = dc_old,
                 mcgfmc_matted_old = mcgfmc_matted_old,
                 mcgfmc_standing_old = mcgfmc_standing_old,
+                pmc_old = pmc_old,
                 prec_cumulative_old = prec_cumulative_old,
                 canopy_drying_old = canopy_drying_old
             )
@@ -1020,20 +1106,20 @@ hfwi <- function(
     if (!had_date) dt_out <- dt_out[, -c("date")]
     ### Round decimal places of output columns ###
     if (!(is.na(round_out) || round_out == "NA")) {
-        outcols <- c("sunrise", "sunset", "sunlight_hours",
-                     "mcffmc", "ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr",
-                     "mcgfmc_matted", "mcgfmc_standing", "gfmc", "gsi", "gfwi",
-                     "prec_cumulative", "canopy_drying")
-        if (!"solrad" %in% cols_in) outcols <- c('solrad', outcols)
+        cols_out <- c("sunrise", "sunset", "sunlight_hours", "prec_cumulative",
+                      "canopy_drying", "mcffmc", "ffmc", "dmc", "dc", "isi",
+                      "bui", "fwi", "dsr", "mcgfmc_matted", "mcgfmc_standing",
+                      "gfmc", "gsi", "gfwi", "pmc", "psi")
+        if (!"solrad" %in% cols_in) cols_out <- c('solrad', cols_out)
         if (!"percent_cured" %in% cols_in) {
-            outcols <- c('percent_cured', outcols)
+            cols_out <- c('percent_cured', cols_out)
         }
         if (!"grass_fuel_load" %in% cols_in) {
-            outcols <- c('grass_fuel_load', outcols)
+            cols_out <- c('grass_fuel_load', cols_out)
         }
         set(
             dt_out,
-            j = outcols,
+            j = cols_out,
             value = round(dt_out[, ..outcols], as.integer(round_out))
         )
     }
@@ -1056,7 +1142,7 @@ hFWI <- hfwi
 # Run hfwi() by command line via Rscript
 # Required arguments: input csv, output csv.
 # Optional arguments: timezone, ffmc_old, mcffmc_old, dmc_old, dc_old,
-#                     mcgfmc_matted_old, mcgfmc_standing_old,
+#                     mcgfmc_matted_old, mcgfmc_standing_old, pmc_old,
 #                     prec_cumulative, canopy_drying, round_out, silent.
 if ("--args" %in% commandArgs() && sys.nframe() == 0) {
     args <- commandArgs(trailingOnly = TRUE)
@@ -1080,15 +1166,17 @@ if ("--args" %in% commandArgs() && sys.nframe() == 0) {
     else mcgfmc_matted_old <- ffmc_to_mcffmc(FFMC_DEFAULT)
     if (length(args) >= 9) mcgfmc_standing_old <- as.numeric(args[9])
     else mcgfmc_standing_old <- ffmc_to_mcffmc(FFMC_DEFAULT)
-    if (length(args) >= 10) prec_cumulative_old <- as.numeric(args[10])
+    if (length(args) >= 10) pmc_old <- as.numeric(args[10])
+    else pmc_old <- PMC_DEFAULT
+    if (length(args) >= 11) prec_cumulative_old <- as.numeric(args[11])
     else prec_cumulative_old <- 0
-    if (length(args) >= 11) canopy_drying_old <- as.numeric(args[11])
+    if (length(args) >= 12) canopy_drying_old <- as.numeric(args[12])
     else canopy_drying_old <- 0
-    if (length(args) >= 12) silent <- as.logical(args[12])
+    if (length(args) >= 13) silent <- as.logical(args[13])
     else silent <- FALSE
-    if (length(args) >= 13) round_out <- args[13]
+    if (length(args) >= 14) round_out <- args[14]
     else round_out <- 4
-    if (length(args) >= 14) warning("Too many input arguments, some unused")
+    if (length(args) >= 15) warning("Too many input arguments, some unused")
     ### Run hfwi() ###
     df_in <- read.csv(input)
     if (!silent) {
@@ -1103,6 +1191,7 @@ if ("--args" %in% commandArgs() && sys.nframe() == 0) {
         dc_old = dc_old,
         mcgfmc_matted_old = mcgfmc_matted_old,
         mcgfmc_standing_old = mcgfmc_standing_old,
+        pmc_old = pmc_old,
         prec_cumulative_old = prec_cumulative_old,
         canopy_drying_old = canopy_drying_old,
         silent = silent,

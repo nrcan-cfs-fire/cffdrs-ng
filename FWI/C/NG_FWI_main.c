@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
                                         "(default is mcffmc when FFMC = 85)\n"
              "mcgfmc_standing_old    Previous standing mcgfmc value [%] \n"
                                         "(default is mcffmc when FFMC = 85)\n"
+             "pmc_old                Previous PMC value (default 10)\n"
              "prec_cumulative_old    Previous cumulative precipitation this \n"
                                         " rain event [mm] (default 0)\n"
              "canopy_drying_old      Previous canopy drying (default 0)\n"
@@ -60,15 +61,14 @@ int main(int argc, char *argv[])
     static const char *header_out = (
         "lat,long,timezone,yr,mon,day,hr,temp,rh,ws,prec,"
         "grass_fuel_load,percent_cured,solrad,sunrise,sunset,sunlight_hours,"
-        "mcffmc,ffmc,dmc,dc,isi,bui,fwi,dsr,"
-        "mcgfmc_matted,mcgfmc_standing,gfmc,gsi,gfwi,"
-        "prec_cumulative,canopy_drying"
+        "prec_cumulative,canopy_drying,mcffmc,ffmc,dmc,dc,isi,bui,fwi,dsr,"
+        "mcgfmc_matted,mcgfmc_standing,gfmc,gsi,gfwi,pmc,psi"
     );
     /*** Load required timezone argument ***/
     double utc_off = atof(argv[3]);
     /*** Load optional arguments if provided, or set to default ***/
     double ffmc_old, mcffmc_old, dmc_old, dc_old;
-    double mcgfmc_matted_old, mcgfmc_standing_old;
+    double mcgfmc_matted_old, mcgfmc_standing_old, pmc_old;
     double prec_cumulative_old, canopy_drying_old;
     bool silent;
     if (argc > 4) {
@@ -93,15 +93,17 @@ int main(int argc, char *argv[])
     else mcgfmc_matted_old = ffmc_to_mcffmc(85.0);
     if (argc > 9) mcgfmc_standing_old = atof(argv[9]);
     else mcgfmc_standing_old = ffmc_to_mcffmc(85.0);
-    if (argc > 10) prec_cumulative_old = atof(argv[10]);
+    if (argc > 10) pmc_old = atof(argv[10]);
+    else pmc_old = PMC_DEFAULT;
+    if (argc > 11) prec_cumulative_old = atof(argv[11]);
     else prec_cumulative_old = 0.0;
-    if (argc > 11) canopy_drying_old = atof(argv[11]);
+    if (argc > 12) canopy_drying_old = atof(argv[12]);
     else canopy_drying_old = 0.0;
-    if (argc > 12) {
-        if (strcmp(argv[12], "true") == 0) {
+    if (argc > 13) {
+        if (strcmp(argv[13], "true") == 0) {
             silent = true;
         }
-        else if (strcmp(argv[12], "false") == 0) {
+        else if (strcmp(argv[13], "false") == 0) {
             silent = false;
         }
         else {
@@ -112,7 +114,7 @@ int main(int argc, char *argv[])
     else {
         silent = false;
     }
-    if (argc > 13) puts("Warning: too many arguments provided, some unused\n");
+    if (argc > 14) puts("Warning: too many arguments provided, some unused\n");
     if (!silent) {
         printf("\n########\nFWI2025 (%s)\n\n", version());
     }
@@ -185,6 +187,10 @@ int main(int argc, char *argv[])
         puts("mcgfmc_standing_old must be >= 0");
         exit(1);
     }
+    if (pmc_old < -10.0) {
+        puts("pmc_old must be >= -10");
+        exit(1);
+    }
     if (prec_cumulative_old < 0.0) {
         puts("prec_cumulative must be >= 0");
         exit(1);
@@ -205,13 +211,14 @@ int main(int argc, char *argv[])
         printf("DMC = %.4f and DC = %.4f\n", dmc_old, dc_old);
         printf("mcgfmc matted = %.4f %% and standing = %.4f %%\n",
                mcgfmc_matted_old, mcgfmc_standing_old);
+        printf("PMC = %.4f\n", pmc_old);
         printf("cumulative precipitation = %.4f mm and canopy drying = %.1f\n",
                prec_cumulative_old, canopy_drying_old);
         puts("\nRunning FWI2025");
     }
     /*** Initialize parameters ***/
     // mcffmc initialized when checking that values are within ranges.
-    double mcdmc, mcdc, mcgfmc_matted, mcgfmc_standing;
+    double mcdmc, mcdc, mcgfmc_matted, mcgfmc_standing, pmc;
     int err;
     struct wx_hr cur, old;
     cur.timezone = utc_off;
@@ -220,6 +227,7 @@ int main(int argc, char *argv[])
     mcdc = dc_to_mcdc(dc_old);
     mcgfmc_standing = mcgfmc_standing_old;
     mcgfmc_matted = mcgfmc_matted_old;
+    pmc = pmc_old;
     double canopy[] = {prec_cumulative_old, canopy_drying_old};
     // Read CSV header and first row.
     check_header_FWI(inp, header_req, &need_flags);
@@ -242,10 +250,9 @@ int main(int argc, char *argv[])
         .tm_isdst = -1
     };
     /*** Loop over every row in input file ***/
-    double t_sun[2];
-    double prec_sum;
-    double ffmc, dmc, dc, isi, bui, fwi, dsr;
-    double mcgfmc, transition_diff, gfmc, gsi, gfwi, t_diff;
+    double t_sun[2], prec_sum;
+    double ffmc, dmc, dc, isi, bui, fwi, dsr, mcgfmc, gfmc, gsi, gfwi, psi;
+    double t_diff;
     bool standing;
     while (err > 0) {
         /*** Update sun times and canopy ***/
@@ -328,11 +335,8 @@ int main(int argc, char *argv[])
             1.0
         );
         // Check if matted to standing transition happened already.
-        transition_diff = difftime(
-            mktime(&cur.timestamp),
-            mktime(&DATE_GRASS_STANDING)
-        );
-        if (GRASS_TRANSITION && transition_diff < 0) {
+        if (GRASS_TRANSITION && difftime(mktime(&cur.timestamp),
+                                         mktime(&DATE_GRASS_STANDING)) < 0) {
             standing = false;
             mcgfmc = mcgfmc_matted;
         }
@@ -348,6 +352,18 @@ int main(int argc, char *argv[])
             standing
         );
         gfwi = grassland_fire_weather_index(gsi, cur.grass_fuel_load);
+        /*** Calculate new peatland components ***/
+        pmc = peatland_moisture_code(
+            pmc,
+            cur.temp,
+            cur.prec,
+            cur.solrad,
+            canopy[0]
+        );
+        psi = peatland_spread_index(
+            pmc,
+            isi
+        );
         /*** Write out ***/
         save_csv(
             out,
@@ -356,17 +372,17 @@ int main(int argc, char *argv[])
             "%f,%f,%f,%f,"
             "%f,%f,"
             "%f,%.4f,%.4f,%.4f,"
+            "%.4f,%.4f,"
             "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,"
-            "%.4f,%.4f,%.4f,%.4f,%.4f,"
-            "%.4f,%.4f\n",
+            "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
             cur.lat, cur.lon, cur.timezone,
             cur.year, cur.mon, cur.day, cur.hour,
             cur.temp, cur.rh, cur.ws, cur.prec,
             cur.grass_fuel_load, cur.percent_cured,
             cur.solrad, cur.sunrise, cur.sunset, cur.sunset - cur.sunrise,
+            prec_sum, canopy[1],
             mcffmc, ffmc, dmc, dc, isi, bui, fwi, dsr,
-            mcgfmc_matted, mcgfmc_standing, gfmc, gsi, gfwi,
-            prec_sum, canopy[1]
+            mcgfmc_matted, mcgfmc_standing, gfmc, gsi, gfwi, pmc, psi
         );
         /*** Prepare for and load in next row ***/
         canopy[0] = prec_sum;

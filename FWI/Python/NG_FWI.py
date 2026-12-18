@@ -23,6 +23,7 @@ import util
 FFMC_DEFAULT = 85
 DMC_DEFAULT = 6
 DC_DEFAULT = 15
+PMC_DEFAULT = 10
 # Canopy intercept.
 CANOPY_DRYING_LIMIT = 5  # Consecutive hours of no prec to reset canopy_drying.
 PREC_MIN_FFMC = 0.5
@@ -179,7 +180,7 @@ def fine_fuel_moisture_code(
         var0 = prec_ffmc * exp(-100/(251-mc0)) * (1-exp(-6.93/prec_ffmc))
         mcr = mc0 + 42.5*var0
         if mc0 > 150:
-            mcr += 1.5e-3 * (mc0-150)**2 * sqrt(prec_ffmc)
+            mcr += 1.5e-3 * pow(mc0-150, 2) * sqrt(prec_ffmc)
         # Cap fine fuel moisture content at 250%.
         mcr = min(mcr, 250)
     else:
@@ -539,6 +540,63 @@ def grassland_fire_weather_index(gsi, gfl):
 grass_fire_weather_index = grassland_fire_weather_index
 
 ##
+# Calculate hourly Peatland Moisture Code (PMC)
+# Note: PMC is calculated directly without input/output of a moisture content.
+#
+# @param    pmc0         Previous PMC
+# @param    temp         Temperature [°C]
+# @param    prec         Hourly precipitation [mm]
+# @param    solrad       Solar radiation [kW/m^2]
+# @param    prec_sum0    Previous cumulative precipitation this rain event [mm]
+# @return                Tuple of: PMC, PMC effective precipitation [mm],
+#                            specific yield, and actual evapotranspiration [cm]
+def peatland_moisture_code(pmc0, temp, prec, solrad, prec_sum0):
+    ### Calculate effective precipitation ###
+    # Default PMC: threshold = 1, subtract = 0, rate = 1.
+    prec_pmc = prec_effective(prec, prec_sum0, 1, 0, 1)
+    ### Calculate evapotranspiration ###
+    l_vap = 1e3 * (2.501-2.37e-3*temp)
+    sy = 0.8674 * exp(-0.054*pmc0)
+    # Specific yield has a maximum of 1 and a minimum set at 0.1.
+    sy = min(max(sy, 0.1), 1)
+    if temp <= 0:
+        aet = 0
+    else:
+        f_pet = 0.6135 * exp(17.052*temp/(240.97+temp)) * (
+            17.502/(240.97+temp) - 17.502*temp/pow(240.97+temp, 2)
+        )
+        # Factor of 3.6 is to convert solar radiation from kW/m^2 to MJ/h/m^2.
+        pet = 100 * (3.6*solrad) * f_pet / (l_vap*(f_pet+0.063))
+        if pmc0 <= 0:
+            aet = pet
+        else:
+            aet = pet * (1-0.85/(1+pow(exp(3.743)/pmc0, 3.45)))
+    ### Calculate updated PMC ###
+    # Factor of 0.1 is to convert precipitation from mm to cm.
+    pmc = pmc0 + (aet-0.1*prec_pmc)/sy
+    # Make sure PMC is greater than or equal to -10.
+    pmc = max(pmc, -10)
+    return pmc, prec_pmc, sy, aet
+
+# Alias for peatland_moisture_code().
+peat_moisture_code = peatland_moisture_code
+
+##
+# Calculate hourly Peatland Spead Index (PSI)
+#
+# @param    pmc    PMC
+# @param    isi    ISI
+# @return          PSI
+def peatland_spread_index(pmc, isi):
+    psi = pmc * isi / 14
+    # Make sure PSI is nonnegative.
+    psi = max(psi, 0)
+    return psi
+
+# Alias for peatland_spread_index().
+peat_spread_index = peatland_spread_index
+
+##
 # Calculate hourly FWI components for a single station year
 # This is an internal function, always use `hfwi()` directly instead!!
 #
@@ -548,6 +606,7 @@ grass_fire_weather_index = grassland_fire_weather_index
 # @param    dc_old                 Previous value for DC
 # @param    mcgfmc_matted_old      Previous value for matted mcgfmc [%]
 # @param    mcgfmc_standing_old    Previous value for standing mcgfmc [%]
+# @param    pmc_old                Previous value for PMC
 # @param    prec_cumulative_old    Previous cumulative precipitation this
 #                                      rainfall [mm]
 # @param    canopy_drying_old      Previous canopy drying
@@ -559,6 +618,7 @@ def _hfwi_stnyr(
     dc_old,
     mcgfmc_matted_old,
     mcgfmc_standing_old,
+    pmc_old,
     prec_cumulative_old_old,
     canopy_drying_old
 ):
@@ -585,6 +645,7 @@ def _hfwi_stnyr(
     mcdc = dc_to_mcdc(dc_old)
     mcgfmc_matted = mcgfmc_matted_old
     mcgfmc_standing = mcgfmc_standing_old
+    pmc = pmc_old
     prec_sum0 = prec_cumulative_old_old
     drying = canopy_drying_old
     # Use first year in data for matted to standing transition date and adjust
@@ -721,6 +782,21 @@ def _hfwi_stnyr(
             gsi = cur["gsi"],
             gfl = cur["grass_fuel_load"]
         )
+        ### Calculate new peatland components ###
+        PMC = peatland_moisture_code(
+            pmc0 = pmc,
+            temp = cur["temp"],
+            prec = cur["prec"], 
+            solrad = cur["solrad"],
+            prec_sum0 = prec_sum0
+        )
+        pmc = PMC[0]
+        cur["pmc"] = PMC[0]
+        if DEBUG:
+            cur["prec_pmc"] = PMC[1]
+            cur["sy"] = PMC[2]
+            cur["aet_pmc"] = PMC[3]
+        cur["psi"] = peatland_spread_index(cur["pmc"], cur["isi"])
         ### Prepare for next row ###
         prec_sum0 = prec_sum
         results.append(cur)
@@ -746,6 +822,7 @@ def _hfwi_stnyr(
 #                                      is mcffmc equivalent to FFMC = 85)
 # @param    mcgfmc_standing_old    Previous standing mcgfmc value [%] (default
 #                                      is mcffmc equivalent to FFMC = 85)
+# @param    pmc_old                Previous PMC value (default 10)
 # @param    prec_cumulative_old    Previous cumulative precipitation 
 #                                      this rain event [mm] (default 0)
 # @param    canopy_drying_old      Previous canopy drying (default 0)
@@ -763,6 +840,7 @@ def hfwi(
     dc_old = DC_DEFAULT,
     mcgfmc_matted_old = ffmc_to_mcffmc(FFMC_DEFAULT),
     mcgfmc_standing_old = ffmc_to_mcffmc(FFMC_DEFAULT),
+    pmc_old = PMC_DEFAULT,
     prec_cumulative_old = 0,
     canopy_drying_old = 0,
     silent = False,
@@ -872,6 +950,8 @@ def hfwi(
         raise ValueError("mcgfmc_matted_old must be >= 0")
     if not (mcgfmc_standing_old >= 0):
         raise ValueError("mcgfmc_standing_old must be >= 0")
+    if not (pmc_old >= -10):
+        raise ValueError("pmc_old must be >= -10")
     ### Print message with the startup values used ###
     if not silent:
         print("Startup values used:")
@@ -882,6 +962,7 @@ def hfwi(
         print(f"DMC = {dmc_old:.4f} and DC = {dc_old:.4f}")
         print(f"mcgfmc matted = {mcgfmc_matted_old:.4f} % "
               f"and standing = {mcgfmc_standing_old:.4f} %")
+        print(f"PMC = {pmc_old:.4f}")
         print(f"cumulative precipitation = {prec_cumulative_old:.4f} mm and "
               f"canopy drying = {canopy_drying_old}\n")
     ### Loop over every station year if not continuous multiyear data ###
@@ -902,6 +983,7 @@ def hfwi(
             dc_old = dc_old,
             mcgfmc_matted_old = mcgfmc_matted_old,
             mcgfmc_standing_old = mcgfmc_standing_old,
+            pmc_old = pmc_old,
             prec_cumulative_old_old = prec_cumulative_old,
             canopy_drying_old = canopy_drying_old
         )
@@ -921,10 +1003,10 @@ def hfwi(
         df_out = df_out.drop(columns = "rh_in")
     ### Round decimal places of output columns ###
     if not (round_out is None or round_out == "None"):
-        cols_out = ["sunrise", "sunset", "sunlight_hours",
-                    "mcffmc", "ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr",
-                    "mcgfmc_matted", "mcgfmc_standing", "gfmc", "gsi", "gfwi",
-                    "prec_cumulative", "canopy_drying"]
+        cols_out = ["sunrise", "sunset", "sunlight_hours", "prec_cumulative",
+                    "canopy_drying", "mcffmc", "ffmc", "dmc", "dc", "isi",
+                    "bui", "fwi", "dsr", "mcgfmc_matted", "mcgfmc_standing",
+                    "gfmc", "gsi", "gfwi", "pmc", "psi"]
         if "solrad" not in cols_in:
             cols_out.insert(0, "solrad")
         if "percent_cured" not in cols_in:
@@ -998,6 +1080,13 @@ if __name__ == "__main__":
                 "equivalent to FFMC = 85)")
     )
     parser.add_argument(
+        "pmc_old",
+        nargs = "?",
+        default = PMC_DEFAULT,
+        type = float,
+        help = ("Previous PMC (default 10)")
+    )
+    parser.add_argument(
         "prec_cumulative",
         nargs = "?",
         default = 0.0,
@@ -1032,6 +1121,7 @@ if __name__ == "__main__":
         dc_old = args.dc_old,
         mcgfmc_matted_old = args.mcgfmc_matted_old,
         mcgfmc_standing_old = args.mcgfmc_standing_old,
+        pmc_old = args.pmc_old,
         prec_cumulative_old = args.prec_cumulative,
         canopy_drying_old = args.canopy_drying,
         silent = args.silent,

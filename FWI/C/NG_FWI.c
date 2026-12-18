@@ -431,3 +431,51 @@ double grassland_fire_weather_index(double gsi, double gfl)
     }
     return(gfwi);
 }
+
+double peatland_moisture_code(
+    double pmc0,
+    double temp,
+    double prec,
+    double solrad,
+    double prec_sum0
+) {
+    double prec_pmc, l_vap, sy, f_pet, pet, aet, pmc;
+    /*** Calculate effective precipitation ***/
+    // Default PMC: threshold = 1, subtract = 0, and rate = 1.
+    prec_pmc = prec_effective(prec, prec_sum0, 1.0, 0.0, 1.0);
+    /*** Calculate evapotranspiration ***/
+    l_vap = 1e3 * (2.501-2.37e-3*temp);
+    sy = 0.8674 * exp(-0.054*pmc0);
+    // Specific yield has a maximum of 1 and a minimum set at 0.1.
+    sy = fmin(fmax(sy, 0.1), 1.0);
+    if (temp <= 0.0) {
+        aet = 0.0;
+    }
+    else {
+        f_pet = 0.6135 * exp(17.052*temp/(240.97+temp)) * (
+            17.502/(240.97+temp) - 17.502*temp/pow(240.97+temp, 2.0)
+        );
+        // Factor of 3.6 is to convert solar radiation from kW/m^2 to MJ/h/m^2.
+        pet = 100.0 * (3.6*solrad) * f_pet / (l_vap*(f_pet+0.063));
+        if (pmc0 <= 0.0) {
+            aet = pet;
+        }
+        else {
+            aet = pet * (1.0-0.85/(1.0+pow(exp(3.743)/pmc0, 3.45)));
+        }
+    }
+    /*** Calculate updated PMC ***/
+    // Factor of 0.1 is to convert precipitation from mm to cm.
+    pmc = pmc0 + (aet-0.1*prec_pmc)/sy;
+    // Make sure PMC is greater than or equal to -10.
+    pmc = fmax(pmc, -10.0);
+    return(pmc);
+}
+
+double peatland_spread_index(double pmc, double isi)
+{
+    double psi = pmc * isi / 14.0;
+    // Make sure PSI is nonnegative.
+    psi = fmax(psi, 0.0);
+    return(psi);
+}

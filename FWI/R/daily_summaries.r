@@ -104,7 +104,8 @@ generate_daily_summaries <- function(
     ### Check for required and optional columns ###
     req_cols <- c("yr", "mon", "day", "hr", "ws", "sunrise", "sunset", "ffmc",
                   "dmc", "dc", "isi", "bui", "fwi", "dsr", "mcgfmc_matted",
-                  "mcgfmc_standing", "gfmc", "gsi", "gfwi", "percent_cured")
+                  "mcgfmc_standing", "gfmc", "gsi", "gfwi", "pmc", "psi",
+                  "percent_cured")
     for (col in req_cols) {
         if (!col %in% names(dt)) {
             stop(paste("Missing required input column:", col))
@@ -218,6 +219,8 @@ generate_daily_summaries <- function(
                 gfmc = df_date[peak_time, gfmc],
                 gsi = df_date[peak_time, gsi],
                 gfwi = df_date[peak_time, gfwi],
+                pmc = df_date[peak_time, pmc],
+                psi = df_date[peak_time, psi],
                 ws_smooth = df_date[peak_time, ws_smooth],
                 isi_smooth = df_date[peak_time, isi_smooth],
                 gsi_smooth = df_date[
@@ -238,7 +241,8 @@ generate_daily_summaries <- function(
     if (!had_id) dt_daily <- dt_daily[, -"id"]
     if (!(is.na(round_out) || round_out == "NA")) {
         outcols <- c("ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr", "gfmc",
-                     "gsi", "gfwi", "ws_smooth", "isi_smooth", "gsi_smooth")
+                     "gsi", "gfwi", "pmc", "psi", "ws_smooth", "isi_smooth",
+                     "gsi_smooth")
         set(
             dt_daily,
             j = outcols,

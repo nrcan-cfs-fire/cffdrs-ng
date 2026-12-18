@@ -5,20 +5,23 @@ All notable changes to this project will be documented in this file. The format 
 ## To be released
 
 ### Added
+- New Peatland Moisture Code (PMC) and Peatland Spread Index (PSI) components
+- Function/command line argument `pmc_old` to `hFWI()` (*Python* and *R*) or **NG_FWI_main.c** (*C*)
 - Minimum relative humidity of grassland fuels is now set to 2% (in `grassland_fuel_moisture_code()`)
 - `S_HEMISPHERE` parameter to control whether to add a year for matted to standing grassland transition date
 - Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*) and `sunrise_sunset()` (*C*) along with `DRYING_DAY_ZA` parameter
-- Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python*, *R*)
+- Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python* and *R*)
 - `DEBUG` parameter to output extra moisture code calculation columns (*Python* and *R*)
 
 ### Changed
-- Function parameter name changes in `hFWI()` (*Python* and *R*)
+- Function argument name changes in `hFWI()` (*Python* and *R*)
 
 | Old Name          | New Name              |
 | ----------------- | --------------------- |
 | `prec_cumulative` | `prec_cumulative_old` |
 | `canopy_drying`   | `canopy_drying_old`   |
 
+- Moved `prec_cumulative` and `canopy_drying` columns from `hFWI()` (*Python* and *R*) or **NG_FWI_main.c** (*C*) to the right of `sunlight_hours`
 - Reformatted **NG_FWI**, **util**, and **make_hourly**
 - Reformatted **NG_FWI_main.c** (*C*)
 - Renamed functions (old names added as aliases for backwards compatibility in *Python* and *R*)
@@ -66,9 +69,9 @@ All notable changes to this project will be documented in this file. The format 
 ### Fixed
 - GFMC not switching to standing grassland fuels in live continuous runs
 - Minor difference in default solar radiation calculation in *C* version (*C*)
-- `minmax_to_hourly()` not using previous sunset after midnight hours (*Python*, *R*)
+- `minmax_to_hourly()` not using previous sunset after midnight hours (*Python* and *R*)
 - Reconciled outputs of **make_hourly** in *C* to *Python* and *R* versions (*C*)
-- Swapped units for FFMC [ ] and mcffmc [%] in default print statements (*C*, *Python*)
+- Swapped units for FFMC [ ] and mcffmc [%] in default print statements (*C* and *Python*)
 
 ## 2026-08-13
 
@@ -100,7 +103,7 @@ All notable changes to this project will be documented in this file. The format 
 | `findrh()`        | `find_rh()`             | *C* (to match *Python* and *R*) |
 
 - Moved `find_q()` and `find_rh()` functions from **util** to **make_minmax**
-- Updated and vectorized operations in `smooth_binomial_5pt()` function (*Python*, *R*)
+- Updated and vectorized operations in `smooth_binomial_5pt()` function (*Python* and *R*)
 
 ### Removed
 - `check_header_daily_summaries()` function to use `check_header_match()` function instead

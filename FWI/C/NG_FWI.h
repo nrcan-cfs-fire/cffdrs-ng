@@ -24,6 +24,7 @@ Functions to run hourly FWI, see NG_FWI_main.c for the main script.
 static const double FFMC_DEFAULT = 85.0;
 static const double DMC_DEFAULT = 6.0;
 static const double DC_DEFAULT = 15.0;
+static const double PMC_DEFAULT = 10.0;
 // Canopy intercept.
 // Consecutive hours of no precipitation to reset canopy_drying.
 static const double CANOPY_DRYING_LIMIT = 5.0;
@@ -290,5 +291,34 @@ double grassland_fire_weather_index(double gsi, double gfl);
 
 // Alias for grassland_fire_weather_index().
 #define grass_fire_weather_index grassland_fire_weather_index
+
+/**
+ * Calculate hourly Peatland Moisture Code (PMC)
+ * Note: PMC is calculated directly without input/output of a moisture content.
+ * 
+ * @param    pmc0         Previous PMC
+ * @param    temp         Temperature [°C]
+ * @param    prec         Hourly precipitation [mm]
+ * @param    solrad       Solar radiation [kW/m^2]
+ * @param    prec_sum0    Previous cumulative prec this rain event [mm]
+ * @return                PMC
+ */
+double peatland_moisture_code(double pmc0, double temp, double prec,
+                              double solrad, double prec_sum0);
+
+// Alias for peatland_moisture_code().
+#define peat_moisture_code peatland_moisture_code
+
+/**
+ * Calculate hourly Peatland Spead Index (PSI)
+ * 
+ * @param    pmc    PMC
+ * @param    isi    ISI
+ * @return          PSI
+ */
+double peatland_spread_index(double pmc, double isi);
+
+// Alias for peatland_spread_index().
+#define peat_spread_index = peatland_spread_index
 
 #endif
