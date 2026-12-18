@@ -64,10 +64,10 @@ DEBUG = False
 # @param    rate         Canopy intercept precipitation scaling
 # @return                Moisture code specific effective precipitation [mm]
 def prec_effective(prec, prec_sum0, threshold, subtract, rate):
-    if round(prec + prec_sum0, 1) <= threshold:
+    if prec + prec_sum0 <= threshold:
         # Not enough rain to saturate canopy.
         return 0
-    elif round(prec_sum0, 1) > threshold:
+    elif prec_sum0 > threshold:
         # Already saturated canopy previously.
         return prec * rate
     else:
@@ -91,7 +91,7 @@ def drying_units():
 # @param    drying       Canopy drying
 # @return                Updated dictionary of canopy variables
 def canopy_intercept(prec, prec_sum0, drying):
-    if round(prec, 1) > 0 or prec_sum0 == 0:  # If raining.
+    if prec > 0 or prec_sum0 == 0:  # If raining.
         drying = 0
     else:
         drying += drying_units()
@@ -245,7 +245,7 @@ def duff_moisture_code(
         b = -1.3*log(dmc0) + 14
     else:
         b = 6.2*log(dmc0) - 17.2
-    mcr = mc0 + (1e3*prec_dmc)/(b*prec_dmc+48.77)
+    mcr = mc0 + (1e3*prec_dmc)/(b*prec_dmc+89.6)
     # Cap duff moisture content after wetting at 300%.
     mcr = min(mcr, 300)
     ### Calculate drying phase ###
@@ -582,21 +582,6 @@ def peatland_moisture_code(pmc0, temp, prec, solrad, prec_sum0):
 peat_moisture_code = peatland_moisture_code
 
 ##
-# Calculate hourly Peatland Spead Index (PSI)
-#
-# @param    pmc    PMC
-# @param    isi    ISI
-# @return          PSI
-def peatland_spread_index(pmc, isi):
-    psi = pmc * isi / 14
-    # Make sure PSI is nonnegative.
-    psi = max(psi, 0)
-    return psi
-
-# Alias for peatland_spread_index().
-peat_spread_index = peatland_spread_index
-
-##
 # Calculate hourly FWI components for a single station year
 # This is an internal function, always use `hfwi()` directly instead!!
 #
@@ -796,7 +781,7 @@ def _hfwi_stnyr(
             cur["prec_pmc"] = PMC[1]
             cur["sy"] = PMC[2]
             cur["aet_pmc"] = PMC[3]
-        cur["psi"] = peatland_spread_index(cur["pmc"], cur["isi"])
+        # cur["psi"] = peatland_spread_index(cur["pmc"], cur["isi"])
         ### Prepare for next row ###
         prec_sum0 = prec_sum
         results.append(cur)
@@ -897,23 +882,24 @@ def hfwi(
     cols_ovrt = ["sunrise", "sunset", "sunlight_hours"]
     for col in cols_ovrt:
         if col in cols_in:
-            print(f"Warning: {col} will be overwritten")
+            print(f"Warning: {col} will be overwritten\n")
     ### Check for input values outside valid ranges ###
     if any(isinstance(tz, str) for tz in df["timezone"]):
         raise ValueError("UTC offset (timezone) should be a float, not string")
     if not (all(df["rh"] >= 0) and all(df["rh"] <= 100)):
         raise ValueError("All relative humidity (rh) must be between 0-100%")
-    # if any(df["rh"].between(0, 2)):
-    #     print("Warning: relative humidity (rh) below 2% used as 2%\n")
-    #     had_low_rh = True
-    #     df["rh_in"] = df["rh"]  # Save input rh to preserve as output. 
-    #     df.loc[df["rh"].between(0, 2), "rh"] = 2
-    else:
-        had_low_rh = False
     if not df["ws"].ge(0).all():
         raise ValueError("All wind speed (ws) must be >= 0")
     if not df["prec"].ge(0).all():
         raise ValueError("All precipitation (prec) must be >= 0")
+    if not df["prec"].equals(df["prec"].apply(lambda p: round(p, 1))):
+        rounded_prec = True
+        prec_og = df["prec"]
+        df["prec"] = df["prec"].apply(lambda p: round(p, 1))
+        print("Warning: Precipitation rounded to nearest 0.1 mm in "
+              "calculations but still preserved as is in output\n")
+    else:
+        rounded_prec = False
     if not df["mon"].between(1, 12).all():
         raise ValueError("All months (mon) must be between 1-12")
     if not need_solrad and not df["solrad"].ge(0).all():
@@ -998,9 +984,8 @@ def hfwi(
         df_out = df_out.drop(columns = "timestamp")
     if not had_date:
         df_out = df_out.drop(columns = "date")
-    if had_low_rh:
-        df_out["rh"] = df_out["rh_in"]
-        df_out = df_out.drop(columns = "rh_in")
+    if rounded_prec:
+        df_out["prec"] = prec_og
     ### Round decimal places of output columns ###
     if not (round_out is None or round_out == "None"):
         cols_out = ["sunrise", "sunset", "sunlight_hours", "prec_cumulative",

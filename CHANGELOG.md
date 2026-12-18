@@ -5,15 +5,16 @@ All notable changes to this project will be documented in this file. The format 
 ## To be released
 
 ### Added
-- New Peatland Moisture Code (PMC) and Peatland Spread Index (PSI) components
-- Function/command line argument `pmc_old` to `hFWI()` (*Python* and *R*) or **NG_FWI_main.c** (*C*)
-- Minimum relative humidity of grassland fuels is now set to 2% (in `grassland_fuel_moisture_code()`)
+- New Peatland Moisture Code (PMC) output with function/command line argument `pmc_old` to `hFWI()` (*Python* and *R*) or **NG_FWI_main.c** (*C*)
+- Input hourly precipitation is rounded to the nearest 0.1 mm for calculations in addition to comparing to thresholds
 - `S_HEMISPHERE` parameter to control whether to add a year for matted to standing grassland transition date
-- Solar zenith angle function parameter (`za`) to `get_sunlight()` (*Python* and *R*) and `sunrise_sunset()` (*C*) along with `DRYING_DAY_ZA` parameter
+- Solar zenith angle function argument (`za`) to `get_sunlight()` (*Python* and *R*) and `sunrise_sunset()` (*C*) along with `DRYING_DAY_ZA` parameter
 - Function argument to print missing timestamps in `is_sequential_hours()` and `is_sequential_days()` (*Python* and *R*)
 - `DEBUG` parameter to output extra moisture code calculation columns (*Python* and *R*)
 
 ### Changed
+- DMC wetting parameter from 48.77 to 89.6
+- Minimum relative humidity of grassland fuels is now set to 2% (in `hourly_grass_fuel_moisture()`)
 - Function argument name changes in `hFWI()` (*Python* and *R*)
 
 | Old Name          | New Name              |

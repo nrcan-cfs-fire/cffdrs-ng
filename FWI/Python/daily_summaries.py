@@ -89,7 +89,7 @@ def generate_daily_summaries(
     ### Check for required and optional columns ###
     req_cols = ["yr", "mon", "day", "hr", "ws", "sunrise", "sunset", "ffmc",
                 "dmc", "dc", "isi", "bui", "fwi", "dsr", "mcgfmc_matted",
-                "mcgfmc_standing", "gfmc", "gsi", "gfwi", "pmc", "psi",
+                "mcgfmc_standing", "gfmc", "gsi", "gfwi", "pmc",
                 "percent_cured"]
     for col in req_cols:
         if not col in df.columns:
@@ -110,7 +110,7 @@ def generate_daily_summaries(
     # Initialize dictionary of lists to store outputs (convert to df at end).
     outcols = ["id", "yr", "mon", "day", "sunrise", "sunset", "peak_hr",
                "duration", "ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr",
-               "gfmc", "gsi", "gfwi", "pmc", "psi", "ws_smooth", "isi_smooth",
+               "gfmc", "gsi", "gfwi", "pmc", "ws_smooth", "isi_smooth",
                "gsi_smooth"]
     daily = {k: [] for k in outcols}
     for stnid, df_id in df.groupby("id", sort = False):
@@ -193,7 +193,7 @@ def generate_daily_summaries(
             daily["gsi"].append(df_date.at[peak_time, "gsi"])
             daily["gfwi"].append(df_date.at[peak_time, "gfwi"])
             daily["pmc"].append(df_date.at[peak_time, "pmc"])
-            daily["psi"].append(df_date.at[peak_time, "psi"])
+            # daily["psi"].append(df_date.at[peak_time, "psi"])
             daily["ws_smooth"].append(df_date.at[peak_time, "ws_smooth"])
             daily["isi_smooth"].append(df_date.at[peak_time, "isi_smooth"])
             d = datetime.date(
@@ -219,7 +219,7 @@ def generate_daily_summaries(
     daily = pd.DataFrame(daily)
     if not (round_out is None or round_out == "None"):
         rcols = ["ffmc", "dmc", "dc", "isi", "bui", "fwi", "dsr", "gfmc",
-                 "gsi", "gfwi", "pmc", "psi", "ws_smooth", "isi_smooth",
+                 "gsi", "gfwi", "pmc", "ws_smooth", "isi_smooth",
                  "gsi_smooth"]
         daily[rcols] = daily[rcols].map(round, ndigits = int(round_out))
     if not silent:
@@ -234,8 +234,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog = "daily_summaries")
     ### Add arguments ###
     parser.add_argument("input", help = "Input csv data file")
-    parser.add_argument("output",
-                        help = "Output csv file name and/or location")
+    parser.add_argument(
+        "output",
+        help = "Output csv file name and/or location"
+    )
     parser.add_argument(
         "reset_hr",
         nargs = "?",

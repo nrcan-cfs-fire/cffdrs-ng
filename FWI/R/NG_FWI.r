@@ -61,11 +61,11 @@ DEBUG <- FALSE
 #' @param    rate         Canopy intercept precipitation scaling
 #' @return                Moisture code specific effective precipitation [mm]
 prec_effective <- function(prec, prec_sum0, threshold, subtract, rate) {
-    if (round(prec + prec_sum0, 1) <= threshold) {
+    if (prec + prec_sum0 <= threshold) {
         # Not enough rain to saturate canopy.
         return(0)
     }
-    else if (round(prec_sum0, 1) > threshold) {
+    else if (prec_sum0 > threshold) {
         # Already saturated canopy previously.
         return(prec * rate)
     }
@@ -91,7 +91,7 @@ drying_units <- function() {
 #' @param    drying       Canopy drying [h]
 #' @return                Updated dictionary of canopy variables
 canopy_intercept <- function(prec, prec_sum0, drying) {
-    if (round(prec, 1) > 0 || prec_sum0 == 0) {  # If raining.
+    if (prec > 0 || prec_sum0 == 0) {  # If raining.
         drying <- 0
     }
     else {
@@ -257,7 +257,7 @@ duff_moisture_code <- function(
     else {
         b <- 6.2*log(dmc0) - 17.2
     }
-    mcr <- mc0 + (1e3*prec_dmc)/(b*prec_dmc+48.77)
+    mcr <- mc0 + (1e3*prec_dmc)/(b*prec_dmc+89.6)
     # Cap duff moisture content after wetting at 300%.
     mcr <- min(mcr, 300)
     ### Calculate drying phase ###
@@ -637,21 +637,6 @@ peatland_moisture_code <- function(pmc0, temp, prec, solrad, prec_sum0) {
 # Alias for peatland_moisture_code().
 peat_moisture_code <- peatland_moisture_code
 
-#' Calculate hourly Peatland Spead Index (PSI)
-#'
-#' @param    pmc    PMC
-#' @param    isi    ISI
-#' @return          PSI
-peatland_spread_index <- function(pmc, isi) {
-    psi <- pmc * isi / 14
-    # Make sure PSI is nonnegative.
-    psi <- max(psi, 0)
-    return(psi)
-}
-
-# Alias for peatland_spread_index().
-peat_spread_index <- peatland_spread_index
-
 #' Calculate hourly FWI components for a single station year
 #' This is an internal function, always use `hfwi()` directly instead!!
 #'
@@ -867,7 +852,7 @@ peat_spread_index <- peatland_spread_index
             cur$sy <- PMC[[3]]
             cur$aet_pmc <- PMC[[4]]
         }
-        cur$psi <- peatland_spread_index(cur$pmc, cur$isi)
+        # cur$psi <- peatland_spread_index(cur$pmc, cur$isi)
         ### Prepare for next row ###
         prec_sum0 <- prec_sum
         dt_stnyr_list <- append(dt_stnyr_list, list(cur))
@@ -997,6 +982,16 @@ hfwi <- function(
     stopifnot(all(dt$rh >= 0 & dt$rh <= 100))
     stopifnot(all(dt$ws >= 0))
     stopifnot(all(dt$prec >= 0))
+    if (!all(dt$prec == round(dt$prec, 1))) {
+        rounded_prec <- TRUE
+        prec_og <- dt$prec
+        dt$prec <- round(dt$prec, 1)
+        warning(paste("Precipitation rounded to nearest 0.1 mm in",
+                      "calculations but still preserved as is in output\n"))
+    }
+    else {
+        rounded_prec <- FALSE
+    }
     stopifnot(all(dt$mon >= 1 & dt$mon <= 12))
     stopifnot(all(dt$day >= 1 & dt$day <= 31))
     stopifnot(dt$solrad >= 0)
@@ -1104,12 +1099,13 @@ hfwi <- function(
     if (!had_minute) dt_out <- dt_out[, -c("minute")]
     if (!had_timestamp) dt_out <- dt_out[, -c("timestamp")]
     if (!had_date) dt_out <- dt_out[, -c("date")]
+    if (rounded_prec) dt_out$prec <- prec_og
     ### Round decimal places of output columns ###
     if (!(is.na(round_out) || round_out == "NA")) {
         cols_out <- c("sunrise", "sunset", "sunlight_hours", "prec_cumulative",
                       "canopy_drying", "mcffmc", "ffmc", "dmc", "dc", "isi",
                       "bui", "fwi", "dsr", "mcgfmc_matted", "mcgfmc_standing",
-                      "gfmc", "gsi", "gfwi", "pmc", "psi")
+                      "gfmc", "gsi", "gfwi", "pmc")
         if (!"solrad" %in% cols_in) cols_out <- c('solrad', cols_out)
         if (!"percent_cured" %in% cols_in) {
             cols_out <- c('percent_cured', cols_out)

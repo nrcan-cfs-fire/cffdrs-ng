@@ -23,12 +23,11 @@ corresponding main() functions to use).
 double prec_effective(double prec, double prec_sum0, double threshold,
                       double subtract, double rate)
 {
-    // In C, check against threshold + 0.01 due to this rough rounding method.
-    if ((round(10.0*(prec+prec_sum0)) / 10.0) <= threshold + 0.01) {
+    if (prec + prec_sum0 <= threshold) {
         // Not enough rain to saturate canopy.
         return(0.0);
     }
-    else if ((round(10.0*prec_sum0) / 10.0) > threshold + 0.01) {
+    else if (prec_sum0 > threshold) {
         // Already saturated canopy previously.
         return(prec * rate);
     }
@@ -46,7 +45,7 @@ double drying_units()
 
 void canopy_intercept(double prec, double *canopy)
 {
-    if ((round(10.0*prec) / 10.0 > 0.0) || canopy[0] == 0.0) {  // If raining.
+    if (prec > 0.0 || canopy[0] == 0.0) {  // If raining.
         // prec is added to prec_sum0 in main() loop, not here.
         canopy[1] = 0.0;
     }
@@ -164,7 +163,7 @@ double duff_moisture_code(
     else {
         b = 6.2*log(dmc0) - 17.2;
     }
-    mcr = mc0 + 1e3 * prec_dmc / (b * prec_dmc + 48.77);
+    mcr = mc0 + 1e3 * prec_dmc / (b * prec_dmc + 89.6);
     // Cap duff moisture content after wetting at 300%.
     mcr = fmin(mcr, 300.0);    
     /*** Calculate drying phase ***/
@@ -470,12 +469,4 @@ double peatland_moisture_code(
     // Make sure PMC is greater than or equal to -10.
     pmc = fmax(pmc, -10.0);
     return(pmc);
-}
-
-double peatland_spread_index(double pmc, double isi)
-{
-    double psi = pmc * isi / 14.0;
-    // Make sure PSI is nonnegative.
-    psi = fmax(psi, 0.0);
-    return(psi);
 }

@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
         "lat,long,timezone,yr,mon,day,hr,temp,rh,ws,prec,"
         "grass_fuel_load,percent_cured,solrad,sunrise,sunset,sunlight_hours,"
         "prec_cumulative,canopy_drying,mcffmc,ffmc,dmc,dc,isi,bui,fwi,dsr,"
-        "mcgfmc_matted,mcgfmc_standing,gfmc,gsi,gfwi,pmc,psi"
+        "mcgfmc_matted,mcgfmc_standing,gfmc,gsi,gfwi,pmc"
     );
     /*** Load required timezone argument ***/
     double utc_off = atof(argv[3]);
@@ -218,7 +218,7 @@ int main(int argc, char *argv[])
     }
     /*** Initialize parameters ***/
     // mcffmc initialized when checking that values are within ranges.
-    double mcdmc, mcdc, mcgfmc_matted, mcgfmc_standing, pmc;
+    double mcdmc, mcdc, mcgfmc_matted, mcgfmc_standing, pmc, prec_og;
     int err;
     struct wx_hr cur, old;
     cur.timezone = utc_off;
@@ -239,6 +239,9 @@ int main(int argc, char *argv[])
         MON_GREEN_UP,
         DAY_GREEN_UP
     );
+    // Swap and save original precipitation before rounding.
+    prec_og = cur.prec;
+    cur.prec = round(10.0*cur.prec) / 10.0;
     old.day = -1;  // Ensure sun_times() calculation happens first loop. 
     // Use first year in data for matted to standing transition date and adjust
     // between Northern or Southern Hemisphere (S_HEMISPHERE = 0 or 1 resp.).
@@ -251,7 +254,7 @@ int main(int argc, char *argv[])
     };
     /*** Loop over every row in input file ***/
     double t_sun[2], prec_sum;
-    double ffmc, dmc, dc, isi, bui, fwi, dsr, mcgfmc, gfmc, gsi, gfwi, psi;
+    double ffmc, dmc, dc, isi, bui, fwi, dsr, mcgfmc, gfmc, gsi, gfwi;
     double t_diff;
     bool standing;
     while (err > 0) {
@@ -360,10 +363,7 @@ int main(int argc, char *argv[])
             cur.solrad,
             canopy[0]
         );
-        psi = peatland_spread_index(
-            pmc,
-            isi
-        );
+        // psi = peatland_spread_index(pmc, isi);
         /*** Write out ***/
         save_csv(
             out,
@@ -374,15 +374,15 @@ int main(int argc, char *argv[])
             "%f,%.4f,%.4f,%.4f,"
             "%.4f,%.4f,"
             "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,"
-            "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+            "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
             cur.lat, cur.lon, cur.timezone,
             cur.year, cur.mon, cur.day, cur.hour,
-            cur.temp, cur.rh, cur.ws, cur.prec,
+            cur.temp, cur.rh, cur.ws, prec_og,
             cur.grass_fuel_load, cur.percent_cured,
             cur.solrad, cur.sunrise, cur.sunset, cur.sunset - cur.sunrise,
             prec_sum, canopy[1],
             mcffmc, ffmc, dmc, dc, isi, bui, fwi, dsr,
-            mcgfmc_matted, mcgfmc_standing, gfmc, gsi, gfwi, pmc, psi
+            mcgfmc_matted, mcgfmc_standing, gfmc, gsi, gfwi, pmc
         );
         /*** Prepare for and load in next row ***/
         canopy[0] = prec_sum;
@@ -395,6 +395,9 @@ int main(int argc, char *argv[])
             MON_GREEN_UP,
             DAY_GREEN_UP
         );
+        // Swap and save original precipitation before rounding.
+        prec_og = cur.prec;
+        cur.prec = round(10.0*cur.prec) / 10.0;
         /*** Check if rows match location and are sequential by hour ***/
         if (err > 0) {
             if (old.lon != cur.lon || old.lat != cur.lat) {

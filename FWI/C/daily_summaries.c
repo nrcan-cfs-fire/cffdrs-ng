@@ -220,7 +220,7 @@ int read_row_daily_summaries(
                 "%lf%c%lf%c%lf%c%lf%c"  // isi, bui, fwi, dsr
                 "%lf%c%lf%c"  // mcgfmc_matted, mcgfmc_standing
                 "%lf%c%lf%c%lf%c"  // gfmc, gsi, gfwi
-                "%lf%c%lf",  // pmc, psi
+                "%lf",  // pmc
                 &_, comma, &_, comma, &_, comma,
                 &year, comma, &month, comma, &day, comma, &hour, comma,
                 &_, comma, &_, comma, &ws, comma, &_, comma,
@@ -231,7 +231,7 @@ int read_row_daily_summaries(
                 &isi, comma, &bui, comma, &fwi, comma, &dsr, comma,
                 &mcgfmc_matted, comma, &mcgfmc_standing, comma,
                 &gfmc, comma, &gsi, comma, &gfwi, comma,
-                &pmc, comma, &psi
+                &pmc
             );
             if (err == EOF) {
                 // Reached end of input file, exit.
@@ -258,7 +258,7 @@ int read_row_daily_summaries(
             struct_hr->gsi = gsi;
             struct_hr->gfwi = gfwi;
             struct_hr->pmc = pmc;
-            struct_hr->psi = psi;
+            // struct_hr->psi = psi;
         }
         // Calculate pseudo date from new hour or previously held hour.
         pseudo_date(
@@ -299,7 +299,7 @@ int read_row_daily_summaries(
             struct_day->hour[h]->gfwi = struct_hr->gfwi;
             struct_day->hour[h]->gsi = struct_hr->gsi;
             struct_day->hour[h]->pmc = struct_hr->pmc;
-            struct_day->hour[h]->psi = struct_hr->psi;
+            // struct_day->hour[h]->psi = struct_hr->psi;
             struct_day->n_hrs++;
             // Flag when struct_hr has been placed into struct_day (used).
             struct_hr->flag = true;
@@ -408,7 +408,7 @@ struct daily_summaries generate_daily_summaries(
     struct_ds.gsi = struct_day.hour[peak_time]->gsi;
     struct_ds.gfwi = struct_day.hour[peak_time]->gfwi;
     struct_ds.pmc = struct_day.hour[peak_time]->pmc;
-    struct_ds.psi = struct_day.hour[peak_time]->psi;
+    // struct_ds.psi = struct_day.hour[peak_time]->psi;
     struct_ds.ws_smooth = struct_day.hour[peak_time]->smooth_ws;
     struct_ds.isi_smooth = struct_day.hour[peak_time]->smooth_isi;
     // Recalculate if grassland fuel matted or standing.
@@ -468,10 +468,10 @@ int main(int argc, char *argv[])
                                    "prec_cumulative,canopy_drying,"
                                    "mcffmc,ffmc,dmc,dc,isi,bui,fwi,dsr,"
                                    "mcgfmc_matted,mcgfmc_standing,gfmc,gsi,"
-                                   "gfwi,pmc,psi";
+                                   "gfwi,pmc";
     static const char *header_out = "yr,mon,day,sunrise,sunset,peak_hr,"
                                     "duration,ffmc,dmc,dc,isi,bui,fwi,dsr,"
-                                    "gfmc,gsi,gfwi,pmc,psi,ws_smooth,"
+                                    "gfmc,gsi,gfwi,pmc,ws_smooth,"
                                     "isi_smooth,gsi_smooth";
     /*** Load optional arguments if provided, or set to default ***/
     int reset_hr;
@@ -576,7 +576,7 @@ int main(int argc, char *argv[])
                 "%.4f,%.4f,%.4f,"
                 "%.4f,%.4f,%.4f,%.4f,"
                 "%.4f,%.4f,%.4f,"
-                "%.4f,%.4f,"
+                "%.4f,"
                 "%.4f,%.4f,%.4f\n",
                 struct_ds.year, struct_ds.month, struct_ds.day,
                 struct_ds.sunrise, struct_ds.sunset,
@@ -584,7 +584,7 @@ int main(int argc, char *argv[])
                 struct_ds.ffmc, struct_ds.dmc, struct_ds.dc,
                 struct_ds.isi, struct_ds.bui, struct_ds.fwi, struct_ds.dsr,
                 struct_ds.gfmc, struct_ds.gsi, struct_ds.gfwi,
-                struct_ds.pmc, struct_ds.psi,
+                struct_ds.pmc,
                 struct_ds.ws_smooth, struct_ds.isi_smooth, struct_ds.gsi_smooth
             );
         }
@@ -607,7 +607,7 @@ int main(int argc, char *argv[])
             "%.4f,%.4f,%.4f,"
             "%.4f,%.4f,%.4f,%.4f,"
             "%.4f,%.4f,%.4f,"
-            "%.4f,%.4f,"
+            "%.4f,"
             "%.4f,%.4f,%.4f\n",
             struct_ds.year, struct_ds.month, struct_ds.day,
             struct_ds.sunrise, struct_ds.sunset,
@@ -615,7 +615,7 @@ int main(int argc, char *argv[])
             struct_ds.ffmc, struct_ds.dmc, struct_ds.dc,
             struct_ds.isi, struct_ds.bui, struct_ds.fwi, struct_ds.dsr,
             struct_ds.gfmc, struct_ds.gsi, struct_ds.gfwi,
-            struct_ds.pmc, struct_ds.psi,
+            struct_ds.pmc,
             struct_ds.ws_smooth, struct_ds.isi_smooth, struct_ds.gsi_smooth
         );
     }

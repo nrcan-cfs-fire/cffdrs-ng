@@ -309,16 +309,16 @@ double peatland_moisture_code(double pmc0, double temp, double prec,
 // Alias for peatland_moisture_code().
 #define peat_moisture_code peatland_moisture_code
 
-/**
- * Calculate hourly Peatland Spead Index (PSI)
- * 
- * @param    pmc    PMC
- * @param    isi    ISI
- * @return          PSI
- */
-double peatland_spread_index(double pmc, double isi);
+// /**
+//  * Calculate hourly Peatland Spead Index (PSI)
+//  * 
+//  * @param    pmc    PMC
+//  * @param    isi    ISI
+//  * @return          PSI
+//  */
+// double peatland_spread_index(double pmc, double isi);
 
-// Alias for peatland_spread_index().
-#define peat_spread_index = peatland_spread_index
+// // Alias for peatland_spread_index().
+// #define peat_spread_index = peatland_spread_index
 
 #endif
