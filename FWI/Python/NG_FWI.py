@@ -991,14 +991,16 @@ def hfwi(
         cols_out = ["sunrise", "sunset", "sunlight_hours", "prec_cumulative",
                     "canopy_drying", "mcffmc", "ffmc", "dmc", "dc", "isi",
                     "bui", "fwi", "dsr", "mcgfmc_matted", "mcgfmc_standing",
-                    "gfmc", "gsi", "gfwi", "pmc", "psi"]
+                    "gfmc", "gsi", "gfwi", "pmc"]  # , "psi"]
         if "solrad" not in cols_in:
             cols_out.insert(0, "solrad")
         if "percent_cured" not in cols_in:
             cols_out.insert(0, "percent_cured")
         if "grass_fuel_load" not in cols_in:
             cols_out.insert(0, "grass_fuel_load")
-        df_out[cols_out] = df_out[cols_out].map(round, int(round_out))
+        df_out[cols_out] = df_out[cols_out].map(
+            round, ndigits = int(round_out)
+        )
     if not silent:
         print("########\n")
     return df_out
