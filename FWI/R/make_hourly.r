@@ -34,9 +34,9 @@ C_WS <- list(c_alpha = 1.0, c_beta = 1.5, c_gamma = -1.3)
 #' @param    c_beta       Time lag between solar noon and daily maximum
 #' @param    c_gamma      Rate of exponential decay during nighttime
 #' @param    var          Name of weather variable (to select columns)
-#' @param    min_value    Minimum var value to floor predictions (default -inf)
-#' @param    max_value    Maximum var value to cap predictions (default inf)
-#' @param    verbose      Whether to output progress messages (default False)
+#' @param    min_value    Minimum var value to floor predictions (default -Inf)
+#' @param    max_value    Maximum var value to cap predictions (default Inf)
+#' @param    verbose      Whether to output progress messages (default FALSE)
 #' @param    intervals    Number of values to predict per hour (default 1)
 #' @return                Hourly values weather stream
 minmax_to_hourly_predict <- function(
@@ -242,9 +242,9 @@ minmax_to_hourly_vars <- function(
 #'                               ws_max, prec
 #' @param    prec_hr         Hour to put daily precipitation
 #' @param    skip_invalid    If station year data non-sequential, skip and warn
-#'                               (default False)
+#'                               (default FALSE)
 #' @param    verbose         Whether to output progress messages
-#'                               (default False)
+#'                               (default FALSE)
 #' @return                   Hourly values weather stream
 minmax_to_hourly_stnyr <- function(
     df_minmax,
@@ -317,14 +317,15 @@ minmax_to_hourly_stnyr <- function(
 #'                               [id], lat, long, [timezone], yr, mon, day,
 #'                               temp_min, temp_max, rh_min, rh_max, ws_min,
 #'                               ws_max, prec
-#' @param    timezone        UTC offset (default NA for column in df_minmax)
+#' @param    timezone        UTC offset [h], NA for column in df_minmax
+#'                               (default NA)
 #' @param    prec_hr         Hour to put daily precipitation
 #'                               (default "sunrise")
 #' @param    skip_invalid    If station year data non-sequential, skip and warn
-#'                               (default False)
+#'                               (default FALSE)
 #' @param    verbose         Whether to output progress messages
-#'                               (default False)
-#' @param    silent          Suppress print statements (default False)
+#'                               (default FALSE)
+#' @param    silent          Suppress print statements (default FALSE)
 #' @param    round_out       Number of decimal places to truncate outputs to,
 #'                               or None for none (default 4)
 #' @return                   Dataframe of hourly weather with new columns:

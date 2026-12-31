@@ -75,7 +75,7 @@ pseudo_date <- function(yr, mon, day, hr, reset_hr = 5) {
 #' @param    reset_hr        Hour defining new day to summarize (default 5)
 #' @param    bw_threshold    isi_smooth threshold for active burning
 #'                               (default 5)
-#' @param    silent          Suppress print statements (default False)
+#' @param    silent          Suppress print statements (default FALSE)
 #' @param    round_out       Number of decimal places to truncate outputs to,
 #'                               or NA for none (default 4)
 #' @return                   Daily summary of peak FWI conditions

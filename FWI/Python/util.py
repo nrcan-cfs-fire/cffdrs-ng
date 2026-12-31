@@ -27,7 +27,7 @@ def version():
 ##
 # Determine if dataframe rows are sequential in days
 #
-# @param    df            Dataframe to check (requires timestamp column)
+# @param    df            Dataframe to check, requires timestamp column
 # @param    print_gaps    Whether to print gaps of not one day (default True)
 # @return                 Whether every row is one day from the next row
 def is_sequential_days(df, print_gaps = True):
@@ -42,7 +42,7 @@ def is_sequential_days(df, print_gaps = True):
         .apply(lambda td: td.total_seconds() / 86400)
         .shift(-1, fill_value = 1)
     )
-    # Find where the time delta between rows is 1+ seconds off a day.
+    # Find where the time delta between rows is 1+ second(s) off a day.
     if (abs(df_t["gap_days"] - 1) >= 1/86400).any():
         if print_gaps:
             print(df_t.loc[abs(df_t["gap_days"] - 1) >= 1/86400, :]
@@ -70,7 +70,7 @@ def is_sequential_hours(df, print_gaps = True):
         .apply(lambda td: td.total_seconds() / 3600)
         .shift(-1, fill_value = 1)
     )
-    # Find where the time delta between rows is 1+ seconds off an hour.
+    # Find where the time delta between rows is 1+ second(s) off an hour.
     if (abs(df_t["gap_hrs"] - 1) >= 1/3600).any():
         if print_gaps:
             print(df_t.loc[abs(df_t["gap_hrs"] - 1) >= 1/3600, :]

@@ -868,12 +868,12 @@ peat_moisture_code <- peatland_moisture_code
 #'                                      [id], lat, long, [timezone], yr, mon,
 #'                                      day, hr, temp, rh, ws, prec, [solrad],
 #'                                      [percent_cured], [grass_fuel_load]
-#' @param    timezone               UTC offset [h] (default None, for column 
-#'                                      provided in df_wx)
-#' @param    ffmc_old               Previous FFMC value (default 85, None for 
-#'                                      input in mcffmc_old instead)
-#' @param    mcffmc_old             Previous mcffmc value [%] (default None for
-#'                                      input in ffmc_old instead)
+#' @param    timezone               UTC offset [h], NA for column provided
+#'                                      in df_wx (default NA)
+#' @param    ffmc_old               Previous FFMC value, NA for input in
+#'                                      mcffmc_old instead (default 85)
+#' @param    mcffmc_old             Previous mcffmc value [%], NA for input
+#'                                      in ffmc_old instead (default NA)
 #' @param    dmc_old                Previous DMC value (default 6)
 #' @param    dc_old                 Previous DC value (default 15)
 #' @param    mcgfmc_matted_old      Previous matted mcgfmc value [%] (default
@@ -881,13 +881,13 @@ peat_moisture_code <- peatland_moisture_code
 #' @param    mcgfmc_standing_old    Previous standing mcgfmc value [%] (default
 #'                                      is mcffmc equivalent to FFMC = 85)
 #' @param    pmc_old                Previous PMC value (default 10)
-#' @param    prec_cumulative_old    Previous cumulative precipitation 
-#'                                      this rain event [mm] (default 0)
+#' @param    prec_cumulative_old    Previous cumulative precipitation this
+#'                                      rainfall [mm] (default 0)
 #' @param    canopy_drying_old      Previous canopy drying (default 0)
 #' @param    silent                 Suppresses informative print statements
 #'                                      (default False)
 #' @param    round_out              Number of decimal places to round output
-#'                                      to, None for no rounding (default 4)
+#'                                      to, NA for no rounding (default 4)
 #' @return                          Dataframe or data table with hourly FWI
 #'                                      components
 hfwi <- function(
@@ -985,9 +985,11 @@ hfwi <- function(
     if (!all(dt$prec == round(dt$prec, 1))) {
         rounded_prec <- TRUE
         prec_og <- dt$prec
-        dt$prec <- round(dt$prec, 1)
+        # Rounding by *10/10 is better than round(, 1), but still not perfect
+        # due to floating point representation. Might vary w.r.t. C and Python.
+        dt$prec <- round(10*dt$prec) / 10
         warning(paste("Precipitation rounded to nearest 0.1 mm in",
-                      "calculations but still preserved as is in output\n"))
+                      "calculations but preserved as provided in output\n"))
     }
     else {
         rounded_prec <- FALSE
@@ -1116,7 +1118,7 @@ hfwi <- function(
         set(
             dt_out,
             j = cols_out,
-            value = round(dt_out[, ..outcols], as.integer(round_out))
+            value = round(dt_out[, ..cols_out], as.integer(round_out))
         )
     }
     # Convert back to input df_wx class if applicable.

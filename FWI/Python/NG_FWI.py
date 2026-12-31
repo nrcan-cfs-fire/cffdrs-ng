@@ -795,12 +795,12 @@ def _hfwi_stnyr(
 #                                      [id], lat, long, [timezone], yr, mon,
 #                                      day, hr, temp, rh, ws, prec, [solrad],
 #                                      [percent_cured], [grass_fuel_load]
-# @param    timezone               UTC offset [h] (default None, for column 
-#                                      provided in df_wx)
-# @param    ffmc_old               Previous FFMC value (default 85, None for 
-#                                      input in mcffmc_old instead)
-# @param    mcffmc_old             Previous mcffmc value [%] (default None for
-#                                      input in ffmc_old instead)
+# @param    timezone               UTC offset [h], None for column provided in
+#                                      df_wx (default None)
+# @param    ffmc_old               Previous FFMC value, None for input in
+#                                      mcffmc_old instead (default 85)
+# @param    mcffmc_old             Previous mcffmc value [%], None for input in
+#                                      ffmc_old instead (default None)
 # @param    dmc_old                Previous DMC value (default 6)
 # @param    dc_old                 Previous DC value (default 15)
 # @param    mcgfmc_matted_old      Previous matted mcgfmc value [%] (default
@@ -808,13 +808,13 @@ def _hfwi_stnyr(
 # @param    mcgfmc_standing_old    Previous standing mcgfmc value [%] (default
 #                                      is mcffmc equivalent to FFMC = 85)
 # @param    pmc_old                Previous PMC value (default 10)
-# @param    prec_cumulative_old    Previous cumulative precipitation 
-#                                      this rain event [mm] (default 0)
+# @param    prec_cumulative_old    Previous cumulative precipitation this
+#                                      rainfall [mm] (default 0)
 # @param    canopy_drying_old      Previous canopy drying (default 0)
 # @param    silent                 Suppresses informative print statements
 #                                      (default False)
-# @param    round_out              Number of decimal places to round output
-#                                      to, None for no rounding (default 4)
+# @param    round_out              Number of decimal places to round output to,
+#                                      None for no rounding (default 4)
 # @return                          Dataframe including hourly FWI components
 def hfwi(
     df_wx,
@@ -895,9 +895,10 @@ def hfwi(
     if not df["prec"].equals(df["prec"].apply(lambda p: round(p, 1))):
         rounded_prec = True
         prec_og = df["prec"]
-        df["prec"] = df["prec"].apply(lambda p: round(p, 1))
+        # Rounding by *10/10 is better than round(, 1). Might vary w.r.t. C, R.
+        df["prec"] = df["prec"].apply(lambda p: round(10*p) / 10)
         print("Warning: Precipitation rounded to nearest 0.1 mm in "
-              "calculations but still preserved as is in output\n")
+              "calculations but preserved as provided in output\n")
     else:
         rounded_prec = False
     if not df["mon"].between(1, 12).all():

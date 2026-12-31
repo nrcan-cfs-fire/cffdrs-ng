@@ -24,8 +24,8 @@ version <- function() {
 
 #' Determine if datatable rows are sequential in days
 #'
-#' @param    dt            Datatable to check (requires timestamp column)
-#' @param    print_gaps    Whether to print gaps of not one day (default True)
+#' @param    dt            Datatable to check, requires timestamp column
+#' @param    print_gaps    Whether to print gaps of not one day (default TRUE)
 #' @return                 Whether every row is one day from the next row
 is_sequential_days <- function(dt, print_gaps = TRUE) {
     dt_t <- copy(dt)
@@ -53,8 +53,8 @@ is_sequential_days <- function(dt, print_gaps = TRUE) {
 
 #' Determine if datatable rows are sequential in hours
 #'
-#' @param    dt            Datatable to check (requires timestamp column)
-#' @param    print_gaps    Whether to print gaps of not one hour (default True)
+#' @param    dt            Datatable to check, requires timestamp column
+#' @param    print_gaps    Whether to print gaps of not one hour (default TRUE)
 #' @return                 Whether every row is one hour from the next row
 is_sequential_hours <- function(dt, print_gaps = TRUE) {
     dt_t <- copy(dt)

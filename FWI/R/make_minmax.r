@@ -36,9 +36,9 @@ temp_min_max <- function(temp_day, rh_day) {
 
 #' Find specific humidity, the mass ratio of water vapour (g) to all air (kg)
 #'
-#' @param temp        Temperature (°C)
-#' @param rh          Relative humidity (%)
-#' @return            Specific humidity (g/kg)
+#' @param temp        Temperature [°C]
+#' @param rh          Relative humidity [%]
+#' @return            Specific humidity [g/kg]
 find_q <- function(temp, rh) {
     svp <- 6.108 * exp(17.27*temp/(temp+237.3))
     vp <- svp * rh / 100
@@ -48,9 +48,9 @@ find_q <- function(temp, rh) {
 
 #' Find relative humidity
 #'
-#'  @param q           Specific humidity (g/kg)
-#'  @param temp        Temperature (°C)
-#'  @return            Relative humidity (%)
+#'  @param q           Specific humidity [g/kg]
+#'  @param temp        Temperature [°C]
+#'  @return            Relative humidity [%]
 find_rh <- function(q, temp) {
     cur_vp <- (273.17+temp) * q / 217
     rh <- 100 * cur_vp / (6.108*exp(17.27*temp/(temp+237.3)))
@@ -62,7 +62,8 @@ find_rh <- function(q, temp) {
 #' @param   df_wx_day   Daily weather at 13:00 LDT or 12:00 LST df, columns:
 #'                          yr, mon, day, temp, rh, ws, prec
 #' @param   silent      Suppresses informative print statements (default False)
-#' @param   round_out   Decimals to truncate output to, or NA (default 4)
+#' @param   round_out   Number of decimal places to truncate output to, or NA
+#'                          for no rounding (default 4)
 #' @return              Daily minmax weather, columns:
 #'                          yr, mon, day, temp_min, temp_max, rh_min, rh_max,
 #'                          ws_min, ws_max, prec
